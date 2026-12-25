@@ -12,7 +12,7 @@ For live explanations, set SARVAM_API_KEY in the ignored root .env file and rest
 
 1. Open a PDF (up to five pages), PNG or JPEG, up to 5 MB. PDF.js reads embedded text. Tesseract.js handles images and pages without text in the browser using local English and Hindi data. Mixed pages with embedded text may omit text inside images. Use Review text to check each passage, especially dates and amounts. Scans should be upright and clear.
 2. Choose Family, Student or General reader and English or Hindi. Press Explain to send reviewed text to Sarvam. Up to 16 passages, 1,000 characters each and 6,000 characters total. Try a shorter document if necessary.
-3. Compare each returned explanation with its source. Press Listen to use device speech synthesis. Voice availability and processing depend on the browser and OS. Passage search uses LangGraph.js keyword matching. The built-in example has prewritten bilingual narration and a sample comprehension check.
+3. Compare each returned explanation with its source. Press Listen to use device speech synthesis. Voice availability and processing depend on the browser and OS. Passage search uses LangGraph.js keyword matching. The built-in example has prewritten bilingual narration and an exam notice to practice on. **Check understanding** works for imported or shared notices too: recall a date, time, percentage or rupee amount from the selected source passage, or explain a passage without a recognized numeric detail in your own words. Feedback checks the exact detail (Hindi and Latin digits supported); free-text reflection is self-assessed. Practice responses never leave the tab.
 4. Share opens a link and QR code for the reviewed text. Localhost links work only on the host computer. Use a second tab to test. Revoke before refreshing the owner tab.
 
 ## Cost and safety
@@ -25,10 +25,10 @@ Use non-sensitive examples only. Search and sharing send extracted text to the l
 
 ## Next
 
-Add real teach-back feedback, Sarvam speech services and authenticated private storage. Add a durable credit ledger before opening the service to other users. A Telegram interface can then reuse the same explanation workflow.
+Extend guided practice beyond exact detail recall and self-assessment, then add authenticated private storage. Add a durable credit ledger before opening the service to other users. A Telegram interface can then reuse the same explanation workflow.
 
 ## Sarvam playback
 
 For imported notices, tap **Sarvam voice · current passage** to send the displayed narration (up to 900 characters) to Bulbul v3 in Hindi or Indian English. Stop halts playback. A request already sent can still incur charges. Use Listen for device speech if mobile playback is blocked.
 
-The local API shares simultaneous requests and caches MP3s by language and trimmed text in memory until restart. It allows ten synthesis attempts per process including failures, without automatic retries. Cached playback remains available after the limit. Restarting clears audio and resets the counter. This limit is independent of explanation attempts. Neither limit tracks the 1,100-credit account balance.
+The local API shares simultaneous requests and caches MP3s by language and trimmed text in memory until restart. It allows ten synthesis attempts per process including failures, without automatic retries. Cached playback remains available after the limit. Restarting clears audio and resets the counter. This limit is independent of explanation attempts. Neither limit tracks your actual account balance.

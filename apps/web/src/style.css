@@ -383,3 +383,47 @@ h1 {
     min-width: 0;
   }
 }
+
+.recall h3 {
+  margin: 18px 0 2px;
+}
+.recall blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-inline-start: 3px solid #168365;
+  background: #f1f7f1;
+  overflow-wrap: anywhere;
+}
+.recall mark {
+  background: #d0ecc2;
+  color: #163d30;
+}
+.recall form {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  padding: 10px;
+}
+.recall label {
+  display: grid;
+  flex: 1 1 150px;
+  font-size: 14px;
+  gap: 4px;
+}
+.recall input {
+  width: 100%;
+  background: #f4f7f4;
+  padding: 8px;
+  border-radius: 5px;
+}
+.recall-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.recall button {
+  min-height: 44px;
+}
+.recall :focus-visible {
+  outline: 3px solid #167659;
+  outline-offset: 2px;
+}

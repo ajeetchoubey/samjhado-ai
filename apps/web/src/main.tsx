@@ -1,3 +1,4 @@
+import { RecallPractice } from "./RecallPractice";
 import { extract } from "./extract";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -88,8 +89,7 @@ function App() {
     [answer, setAnswer] = useState(""),
     [loading, setLoading] = useState(!!token),
     [err, error] = useState(""),
-    [quiz, setQuiz] = useState(false),
-    [pick, setPick] = useState("");
+    [quiz, setQuiz] = useState(false);
   const [share, setShare] = useState<{
       url: string;
       owner: string;
@@ -205,7 +205,6 @@ function App() {
     setDoc(d);
     setDemo(isDemo);
     setQuiz(false);
-    setPick("");
     setQ("");
   }
   async function create() {
@@ -549,39 +548,24 @@ function App() {
                     >
                       Find a passage
                     </button>
-                    {demo && (
-                      <button
-                        className={quiz ? "on" : ""}
-                        onClick={() => setQuiz(true)}
-                      >
-                        Check understanding
-                      </button>
-                    )}
+                    <button
+                      className={quiz ? "on" : ""}
+                      aria-pressed={quiz}
+                      onClick={() => setQuiz(true)}
+                    >
+                      {doc.language === "hi"
+                        ? "समझ जाँचें"
+                        : "Check understanding"}
+                    </button>
                   </div>
                   {quiz ? (
-                    <>
-                      <p>What time should you arrive by?</p>
-                      <div className="options">
-                        {["9:00 am", "10:00 am"].map((x) => (
-                          <button
-                            key={x}
-                            onClick={() => {
-                              move(1);
-                              setPick(x);
-                            }}
-                          >
-                            {x}
-                          </button>
-                        ))}
-                      </div>
-                      {pick && (
-                        <p role="status">
-                          {pick.startsWith("9")
-                            ? "Correct. Arrive by nine."
-                            : "Ten is the exam start. Arrive by nine. See passage 02."}
-                        </p>
-                      )}
-                    </>
+                    <RecallPractice
+                      key={JSON.stringify([pos, part.source, doc.language])}
+                      source={part.source}
+                      page={part.page}
+                      pos={pos}
+                      language={doc.language}
+                    />
                   ) : (
                     <>
                       <form
