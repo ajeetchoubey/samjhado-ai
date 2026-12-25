@@ -1,0 +1,28 @@
+{
+  "name": "samjhado-ai",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "concurrently -k 'npm run dev -w api' 'npm run dev -w web'",
+    "build": "tsc --noEmit && npm run build -w web",
+    "start": "npm run start -w api",
+    "test": "node --test apps/api/src/*.test.ts",
+    "check": "npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "concurrently": "^10.1.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}
