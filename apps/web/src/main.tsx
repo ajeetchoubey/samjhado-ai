@@ -1,3 +1,4 @@
+import { extract } from "./extract";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -63,6 +64,12 @@ async function api(path: string, data?: unknown, owner?: string) {
     },
     body: data ? JSON.stringify(data) : undefined,
   });
+  if (!response.ok && path === "explain") {
+    const problem = await response.json().catch(() => null);
+    throw Error(
+      problem?.error || "Generation failed. Check that the API is running.",
+    );
+  }
   if (!response.ok)
     throw Error(
       response.status === 404
@@ -70,54 +77,6 @@ async function api(path: string, data?: unknown, owner?: string) {
         : "Could not complete the request. Check the local server and try again.",
     );
   if (response.status !== 204) return response.json();
-}
-async function pdf(file: File): Promise<Lesson> {
-  if (file.size > 5242880) throw Error("Choose a PDF under 5 MB.");
-  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  pdfjs.GlobalWorkerOptions.workerSrc = (
-    await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")
-  ).default;
-  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() })
-    .promise;
-  try {
-    if (doc.numPages > 5) throw Error("Choose a PDF with up to five pages.");
-    const parts: Lesson["parts"] = [];
-    for (let page = 1; page <= doc.numPages; page++) {
-      const content = await (await doc.getPage(page)).getTextContent();
-      const text = content.items
-        .map((x) => ("str" in x ? x.str : ""))
-        .join(" ")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (!text)
-        throw Error(
-          "A page has no readable text. Scanned pages need OCR, which is not enabled yet.",
-        );
-      let source = "";
-      function save() {
-        if (source) parts.push({ page, source, speech: source });
-        source = "";
-      }
-      for (const word of text.split(" ")) {
-        if (word.length > 500)
-          throw Error(
-            "This file has a long unbroken passage. Try another PDF.",
-          );
-        if (
-          source.length + word.length > 500 ||
-          (source.length > 150 && /[.!?।]$/.test(source))
-        )
-          save();
-        source = (source + " " + word).trim();
-      }
-      save();
-    }
-    if (parts.length > 60 || new Blob([JSON.stringify(parts)]).size > 100000)
-      throw Error("Too much text for the demo. Try a shorter notice.");
-    return { title: file.name.slice(0, 110), language: "en", parts };
-  } finally {
-    await doc.destroy();
-  }
 }
 function App() {
   const [doc, setDoc] = useState(sample()),
@@ -236,7 +195,46 @@ function App() {
         list.getBoundingClientRect().top -
         120;
   }, [pos, loading]);
-  const locked = !!token || !!share;
+  const [progress, setProgress] = useState("Opening document…");
+  const [audience, setAudience] = useState("family");
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const explained = doc.parts.some((p) => p.source !== p.speech);
+  const locked = !!token || !!share || busy;
+  const length = doc.parts.reduce((n, p) => n + p.source.length, 0);
+  const tooLong = length > 6000 || doc.parts.length > 16;
+  const clearExplanation = () => {
+    move(0);
+    setDoc((d) => ({
+      ...d,
+      parts: d.parts.map((p) => ({ ...p, speech: p.source })),
+    }));
+  };
+  async function explain() {
+    if (busy) return;
+    move(0);
+    setBusy(true);
+    setEditing(false);
+    try {
+      const { speech } = await api("explain", {
+        language: doc.language,
+        audience,
+        passages: doc.parts.map((p) => p.source),
+      });
+      stop();
+      setPos(0);
+      setAnswer("");
+      setDoc({
+        ...doc,
+        parts: doc.parts.map((p, i) => ({ ...p, speech: speech[i] })),
+      });
+    } catch (e) {
+      error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <header>
@@ -249,20 +247,23 @@ function App() {
             <div className="actions">
               <label className="upload">
                 <Upload />
-                Open PDF
+                Open file
                 <input
                   hidden
-                  disabled={!!share}
+                  disabled={locked || loading}
                   type="file"
-                  accept="application/pdf"
+                  accept="application/pdf,image/jpeg,image/png"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     e.target.value = "";
                     if (!f) return;
                     stop();
+                    error("");
+                    setProgress("Opening document…");
+                    setEditing(false);
                     setLoading(true);
                     try {
-                      reset(await pdf(f), false);
+                      reset(await extract(f, setProgress), false);
                     } catch (e) {
                       error(String(e));
                     } finally {
@@ -271,7 +272,11 @@ function App() {
                   }}
                 />
               </label>
-              <button className="primary" disabled={loading} onClick={create}>
+              <button
+                className="primary"
+                disabled={loading || busy || editing}
+                onClick={create}
+              >
                 <Share2 />
                 {share ? "Manage link" : "Share"}
               </button>
@@ -282,7 +287,7 @@ function App() {
       <main className="wrap">
         {err && <p role="alert">{err}</p>}
         {loading ? (
-          <h2>{err ? "Document unavailable" : "Opening document…"}</h2>
+          <h2>{err ? "Document unavailable" : progress}</h2>
         ) : (
           <>
             <div className="title">
@@ -292,7 +297,9 @@ function App() {
                     ? "SHARED WITH YOU"
                     : demo
                       ? "SAMPLE DOCUMENT"
-                      : "TEXT-ONLY PREVIEW"}
+                      : explained
+                        ? "REVIEW EXPLANATION"
+                        : "SOURCE PREVIEW"}
                 </small>
                 <h1>{doc.title}</h1>
               </div>
@@ -304,7 +311,16 @@ function App() {
                   stop();
                   const hi = e.target.value === "hi";
                   setDoc(
-                    demo ? sample(hi) : { ...doc, language: hi ? "hi" : "en" },
+                    demo
+                      ? sample(hi)
+                      : {
+                          ...doc,
+                          language: hi ? "hi" : "en",
+                          parts: doc.parts.map((p) => ({
+                            ...p,
+                            speech: p.source,
+                          })),
+                        },
                   );
                   setAnswer("");
                 }}
@@ -313,6 +329,84 @@ function App() {
                 <option value="hi">हिन्दी</option>
               </select>
             </div>
+            {!demo && !token && !share && (
+              <section className="generator">
+                <div>
+                  <strong>Who is this for?</strong>
+                  <select
+                    aria-label="Audience"
+                    value={audience}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setAudience(e.target.value);
+                      clearExplanation();
+                    }}
+                  >
+                    <option value="family">Family</option>
+                    <option value="student">Student</option>
+                    <option value="general">General reader</option>
+                  </select>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      stop();
+                      setEditing(!editing);
+                    }}
+                  >
+                    {editing ? "Done editing" : "Review text"}
+                  </button>
+                  <button
+                    className="primary"
+                    disabled={
+                      busy ||
+                      tooLong ||
+                      editing ||
+                      doc.parts.some((p) => !p.source.trim())
+                    }
+                    onClick={explained ? clearExplanation : explain}
+                  >
+                    {busy
+                      ? "Explaining…"
+                      : explained
+                        ? "Return to source"
+                        : "Explain in " +
+                          (doc.language === "en" ? "English" : "Hindi")}
+                  </button>
+                </div>
+                <div className="info" role="status">
+                  {tooLong
+                    ? "For AI explanations choose a shorter document (up to 6,000 characters and 16 passages)."
+                    : busy
+                      ? "Preparing your explanation. You can still read the source."
+                      : explained
+                        ? "Compare each explanation with the original before sharing. Names, dates and conditions may be misread."
+                        : "Check the extracted text first. Explain sends the text to Sarvam and uses credits. Only use non-sensitive documents."}
+                </div>
+                {editing && (
+                  <label>
+                    Correct passage {pos + 1} below. Select another passage to
+                    edit it. Editing resets the explanation.
+                    <textarea
+                      maxLength={1000}
+                      value={part.source}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        stop();
+                        setAnswer("");
+                        setDoc({
+                          ...doc,
+                          parts: doc.parts.map((p, i) => ({
+                            ...p,
+                            source: i === pos ? value : p.source,
+                            speech: i === pos ? value : p.source,
+                          })),
+                        });
+                      }}
+                    />
+                  </label>
+                )}
+              </section>
+            )}
             <div className="layout">
               <article>
                 <div className="top">
@@ -341,7 +435,7 @@ function App() {
                 <section className="player">
                   <div className="top">
                     <Headphones />
-                    {demo ? "In simple words" : "Read aloud"}
+                    {demo || explained ? "In simple words" : "Read aloud"}
                     <span>
                       {pos + 1} / {doc.parts.length}
                     </span>
@@ -479,13 +573,20 @@ function App() {
             </div>
             <footer>
               <ShieldCheck />
-              Demo mode · Device speech and text search.{" "}
+              Device speech and keyword search.{" "}
               {demo
                 ? "The sample includes a Hindi explanation."
-                : "PDFs play as written. The language selector sets the voice only."}
+                : explained
+                  ? "Review AI explanations against the source."
+                  : "Source text plays as written."}
             </footer>
             {!demo && !locked && (
-              <button onClick={() => reset(sample(), true)}>
+              <button
+                onClick={() => {
+                  setEditing(false);
+                  reset(sample(), true);
+                }}
+              >
                 Return to sample
               </button>
             )}

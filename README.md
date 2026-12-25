@@ -1,39 +1,28 @@
 # SamjhaDo AI
 
-Share a spoken explanation of a short document and let the listener check a detail against the source. Built for the Sarvam Year-End Hackathon.
+Turn a short notice into a bilingual reading experience with source-linked explanations. This is a local development prototype for the Sarvam Year-End Hackathon.
 
-## First milestone · local prototype
+## Run on Node 24
 
-Run with Node 24 and npm from the repository root.
+From the repository root, use `npm ci`, then `npm run dev`. Open the local Vite URL. Run `npm run check` for tests, type checks and the production build. After a build, `npm start` serves the app on http://127.0.0.1:3000.
 
-```sh
-npm ci
-npm test
-npm run build
-npm start
-```
+For live explanations, set SARVAM_API_KEY in the ignored root .env file and restart the API. Never put this key in a Vite variable or Git. No Sarvam call happens on startup, file import, source editing or sample playback. The independent sarvam.mjs script makes one live call if run manually.
 
-Open http://127.0.0.1:3000. For hot reload, use `npm run dev` instead of the build and start commands. Open the URL Vite prints. No API keys or paid services are required.
+## Try a notice
 
-## Try it
+1. Open a PDF (up to five pages), PNG or JPEG, up to 5 MB. PDF.js reads embedded text. Tesseract.js handles images and pages without text in the browser using local English and Hindi data. Mixed pages with embedded text may omit text inside images. Use Review text to check each passage, especially dates and amounts. Scans should be upright and clear.
+2. Choose Family, Student or General reader and English or Hindi. Press Explain to send reviewed text to Sarvam. Up to 16 passages, 1,000 characters each and 6,000 characters total. Try a shorter document if necessary.
+3. Compare each returned explanation with its source. Press Listen to use device speech synthesis. Voice availability and processing depend on the browser and OS. Passage search uses LangGraph.js keyword matching. The built-in example has prewritten bilingual narration and a sample comprehension check.
+4. Share opens a link and QR code for the reviewed text. Localhost links work only on the host computer. Use a second tab to test. Revoke before refreshing the owner tab.
 
-1. Open the included entrance exam notice. Choose English or Hindi. Select a passage and press Listen. The browser uses device speech synthesis. Available voices depend on your browser and OS.
-2. Search for “When should I arrive?” and compare the highlighted reporting time with the exam start. Try both answers under Check understanding.
-3. Choose Share and open the recipient view in a second tab. Revoke the link in the original tab, then reload the recipient view. A localhost link or QR only works on the host computer.
-4. Import a short text PDF (maximum five pages and 5 MB). PDF.js extracts text in the browser. Uploaded content plays as written. Changing the voice language does not translate the text.
+## Cost and safety
 
-## What runs today
+The local API uses sarvam-105b-conversations with a server-only key, a 45-second timeout, no automatic retries, 20 generation attempts per process and a ten-minute in-memory cache. A restart resets that limit. This is not a persistent monetary cap. Use the Indus dashboard to monitor your actual credits.
 
-- React and Vite render extracted passages, playback controls, a source highlight and QR codes.
-- Express validates input using Zod. A LangGraph.js flow matches keywords to passages, quotes the matching text and handles absent keywords. This is a lookup, not semantic question answering.
-- Only the sample contains manually prepared bilingual explanations and a comprehension question. No Sarvam requests are made.
+The model supplies only numbered explanations. Zod checks alignment and the application compares digit-based numeric tokens. This cannot verify every fact, negation, or the meaning of dates. A failed check discards the generated text. Recheck the source before sharing.
 
-## Local demo boundaries
+Use non-sensitive examples only. Search and sharing send extracted text to the local API. Each share grants access to all extracted text, filename and current narration. Shares expire after 24 hours or restart. Revocation blocks new opens but cannot recall existing copies. Temporary share and cache storage is in RAM. Do not expose this development service publicly.
 
-Use non-sensitive examples. The original PDF stays in the browser. Searching sends extracted passages and the query to the local API. Sharing stores the filename and all extracted text in RAM for up to 24 hours, until revocation or until restart. Anyone with the link can read it. Revocation cannot recall a copy already loaded. The owner token is held in the original tab, so revoke before refreshing it. There is no account system. Keep the server local.
+## Next
 
-## Next milestones
-
-1. Add a server-side Sarvam provider behind explicit opt-in, with an atomic credit budget, mocked tests and source-linked generation. Check dates and amounts before narrating.
-2. Add voice questions, teach-back feedback, spoken Hindi for custom documents and OCR for scanned pages.
-3. Add Supabase authentication, private storage, access policies and abuse prevention before public hosting. Introduce BullMQ for long jobs with durable PostgreSQL recovery when asynchronous processing is needed.
+Add real teach-back feedback, Sarvam speech services and authenticated private storage. Add a durable credit ledger before opening the service to other users. A Telegram interface can then reuse the same explanation workflow.

@@ -332,3 +332,54 @@ footer {
   flex-shrink: 0;
   white-space: nowrap;
 }
+.generator {
+  padding: 18px 22px;
+  margin-bottom: 20px;
+}
+.generator > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.generator .primary {
+  margin-left: auto;
+}
+.generator .info {
+  margin-top: 12px;
+}
+.generator label {
+  display: block;
+  font-size: 14px;
+  margin-top: 14px;
+}
+.generator textarea {
+  font: inherit;
+  display: block;
+  border: 1px solid #aacac1;
+  border-radius: 10px;
+  width: 100%;
+  padding: 12px;
+  min-height: 120px;
+  margin: 6px 0;
+}
+.player p,
+.info,
+h1 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 780px) {
+  .generator .primary {
+    margin: 0;
+  }
+  .generator {
+    padding: 15px;
+  }
+  .generator button {
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+  .title > div {
+    min-width: 0;
+  }
+}
