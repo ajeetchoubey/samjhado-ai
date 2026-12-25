@@ -1,3 +1,4 @@
+import { languageIds, languages } from "../../shared/languages.ts";
 import { takeAttempt, budgetProblem, type Take } from "./budget.ts";
 import { SarvamAIClient } from "sarvamai";
 import type { RequestHandler } from "express";
@@ -6,22 +7,25 @@ import { localJson } from "./explain.ts";
 
 const passage = z.object({
   text: z.string().trim().min(1).max(900),
-  language: z.enum(["en", "hi"]),
+  language: z.enum(languageIds),
 });
-async function synthesize({ text, language }: z.infer<typeof passage>) {
+export function speechRequest({ text, language }: z.infer<typeof passage>) {
+  return {
+    text,
+    language_code: languages[language].code,
+    model: "bulbul:v3",
+    speaker: languages[language].speaker,
+    output_audio_codec: "mp3",
+  } as const;
+}
+async function synthesize(input: z.infer<typeof passage>) {
   const client = new SarvamAIClient({
     apiSubscriptionKey: process.env.SARVAM_API_KEY!.trim(),
   });
-  const result = await client.textToSpeech.convert(
-    {
-      text,
-      language_code: language === "hi" ? "hi-IN" : "en-IN",
-      model: "bulbul:v3",
-      speaker: "shubh",
-      output_audio_codec: "mp3",
-    },
-    { maxRetries: 0, timeoutInSeconds: 30 },
-  );
+  const result = await client.textToSpeech.convert(speechRequest(input), {
+    maxRetries: 0,
+    timeoutInSeconds: 30,
+  });
   const audio = Buffer.from(result.audios?.[0] ?? "", "base64");
   if (!audio.length || audio.length > 2_000_000) throw Error("Invalid audio");
   return audio;

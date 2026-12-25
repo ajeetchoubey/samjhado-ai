@@ -1,7 +1,9 @@
+import { normalizeDigits } from "../../shared/languages.ts";
 // Practice only explicit quantities in the original, never invented facts or distractors.
-const digit = "[0-9०-९]";
-const time = digit + "{1,2}:" + digit + "{2}(?:[ \\t]*(?:AM|PM|बजे))?";
-const clock = digit + "{1,2}[ \\t]*(?:AM|PM|बजे)";
+const digit = "[0-9०-९০-৯]";
+const time =
+  digit + "{1,2}:" + digit + "{2}(?:[ \\t]*(?:AM|PM|बजे|वाजता|টায়|টায়))?";
+const clock = digit + "{1,2}[ \\t]*(?:AM|PM|बजे|वाजता|টায়|টায়)";
 const date = digit + "{1,4}[-/]" + digit + "{1,2}[-/]" + digit + "{1,4}";
 const amount = digit + "+(?:," + digit + "{2,3})*(?:\\." + digit + "+)?";
 const money = "(?:₹|INR[ \\t]+)[ \\t]*" + amount;
@@ -25,13 +27,10 @@ export function details(source: string): Detail[] {
 // Match formatting variants only. Never treat different dates, units or times as equivalent.
 export function matches(input: string, answer: string): boolean {
   const normalized = (text: string) =>
-    text
-      .normalize("NFKC")
-      .trim()
-      .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966))
+    normalizeDigits(text.normalize("NFKC").trim())
       .toLowerCase()
       .replace(/\s+/gu, " ")
-      .replace(/\s*(am|pm|बजे|%)$/u, "$1")
+      .replace(/\s*(am|pm|बजे|वाजता|টায়|টায়|%)$/u, "$1")
       .replace(/^₹\s*/u, "₹")
       .replace(/^inr\s+/u, "₹");
   return !!input.trim() && normalized(input) === normalized(answer);

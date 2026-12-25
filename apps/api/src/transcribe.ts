@@ -1,10 +1,14 @@
+import {
+  isLanguage,
+  languages,
+  type Language,
+} from "../../shared/languages.ts";
 import { takeAttempt, budgetProblem, type Take } from "./budget.ts";
 import express from "express";
 import { SarvamAIClient } from "sarvamai";
 
 const RATE = 16000;
 const MAX_BYTES = 44 + RATE * 2 * 15;
-type Language = "hi" | "en";
 type Run = (audio: Buffer, language: Language) => Promise<unknown>;
 
 export function validWav(b: unknown): b is Buffer {
@@ -33,19 +37,22 @@ export function validWav(b: unknown): b is Buffer {
   );
 }
 
+export function transcriptionRequest(audio: Buffer, language: Language) {
+  return {
+    file: new File([new Uint8Array(audio)], "question.wav", {
+      type: "audio/wav",
+    }),
+    model: "saaras:v4",
+    mode: "transcribe",
+    language_code: languages[language].code,
+  } as const;
+}
 const generate: Run = async (audio, language) => {
   const client = new SarvamAIClient({
     apiSubscriptionKey: process.env.SARVAM_API_KEY!.trim(),
   });
   const result = await client.speechToText.transcribe(
-    {
-      file: new File([new Uint8Array(audio)], "question.wav", {
-        type: "audio/wav",
-      }),
-      model: "saaras:v4",
-      mode: "transcribe",
-      language_code: language === "hi" ? "hi-IN" : "en-IN",
-    },
+    transcriptionRequest(audio, language),
     { maxRetries: 0, timeoutInSeconds: 30 },
   );
   return result.transcript;
@@ -76,7 +83,7 @@ export function transcriptionRoute(
     express.raw({ type: "audio/wav", limit: MAX_BYTES, inflate: false }),
     async (req, res) => {
       const language = req.query.language;
-      if ((language !== "en" && language !== "hi") || !validWav(req.body))
+      if (!isLanguage(language) || !validWav(req.body))
         return void res
           .status(400)
           .json({ error: "Record 0.25 to 15 seconds of audio." });

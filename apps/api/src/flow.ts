@@ -1,9 +1,10 @@
+import { languageIds, normalizeDigits } from "../../shared/languages.ts";
 import { Annotation, StateGraph, START, END } from "@langchain/langgraph";
 import { z } from "zod";
 
 export const lesson = z.object({
   title: z.string().trim().min(1).max(120),
-  language: z.enum(["en", "hi"]),
+  language: z.enum(languageIds),
   parts: z
     .array(
       z.object({
@@ -24,23 +25,42 @@ const State = Annotation.Root({
 });
 function terms(s: string) {
   return new Set(
-    s
+    normalizeDigits(s)
       .toLowerCase()
       .replace(
         /\b(when|where|which|what|must|should|the|and|can|are|how|do|is|to|a|i|my|कब|है|क्या)\b/gu,
         " ",
       )
       .replace(
-        /arrive|reach|arrival|पहुंचना|पहुँचना|रिपोर्ट|आना|aana|pahuchna/gu,
+        /arrive|reach|arrival|पहुंचना|पहुँचना|रिपोर्ट|आना|aana|pahuchna|पोहोच[\p{L}\p{M}]*|हजर|यायचे|यावे|पौঁछ|পৌঁছ[\p{L}\p{M}]*|পৌছ[\p{L}\p{M}]*|আসতে|আসুন|উপস্থিত/gu,
         "report",
       )
-      .replace(/exam\w*|test|परीक्षा/gu, "exam")
-      .replace(/लाना|bring|documents|लाऊँ/gu, "carry")
+      .replace(/exam\w*|test|परीक्षा|পরীক্ষা/gu, "exam")
+      .replace(/लाना|bring|documents|लाऊँ|आणायचे|आणा|আনতে|আনুন/gu, "carry")
       .split(/[^\p{L}\p{M}\d]+/u)
       .filter(
         (w) =>
           w.length > 1 &&
-          !["है", "क्या", "कब", "को", "कितने", "बजे", "का"].includes(w),
+          ![
+            "है",
+            "क्या",
+            "कब",
+            "को",
+            "कितने",
+            "बजे",
+            "का",
+            "कधी",
+            "किती",
+            "वाजता",
+            "होईल",
+            "काय",
+            "কখন",
+            "কয়টায়",
+            "কত",
+            "হবে",
+            "কি",
+            "বাজে",
+          ].includes(w),
       ),
   );
 }

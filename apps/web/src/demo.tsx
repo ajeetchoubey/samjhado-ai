@@ -1,3 +1,9 @@
+import {
+  languageIds,
+  languages,
+  isLanguage,
+  type Language,
+} from "../../shared/languages.ts";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -16,7 +22,7 @@ import "./demo.css";
 
 function DemoApp() {
   const [id, setID] = useState("school"),
-    [language, setLanguage] = useState<"en" | "hi">("en");
+    [language, setLanguage] = useState<Language>("en");
   const [explained, setExplained] = useState(false),
     [pos, setPos] = useState(0);
   const [query, setQuery] = useState(""),
@@ -112,11 +118,14 @@ function DemoApp() {
                 value={language}
                 onChange={(e) => {
                   reset();
-                  setLanguage(e.target.value === "hi" ? "hi" : "en");
+                  if (isLanguage(e.target.value)) setLanguage(e.target.value);
                 }}
               >
-                <option value="en">English</option>
-                <option value="hi">हिन्दी</option>
+                {languageIds.map((id) => (
+                  <option key={id} value={id}>
+                    {languages[id].label}
+                  </option>
+                ))}
               </select>
             </label>
             <button
@@ -132,7 +141,9 @@ function DemoApp() {
             </button>
           </div>
           <div className="info">
-            <Check /> No uploads, no credentials, no credits.
+            <Check /> No uploads, no credentials, no credits. Main controls are
+            in English; explanations and practice are available in four
+            languages.
           </div>
         </section>
         <div className="title">
@@ -213,7 +224,7 @@ function DemoApp() {
                   className={quiz ? "on" : ""}
                   onClick={() => setQuiz(true)}
                 >
-                  Check understanding
+                  {languages[language].check}
                 </button>
               </div>
               {quiz ? (

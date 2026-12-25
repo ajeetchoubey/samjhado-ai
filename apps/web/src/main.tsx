@@ -1,3 +1,10 @@
+import {
+  languageIds,
+  languages,
+  isLanguage,
+  sourceVoice,
+  type Language,
+} from "../../shared/languages.ts";
 import { VoiceQuestion } from "./VoiceQuestion";
 import { RecallPractice } from "./RecallPractice";
 import { extract } from "./extract";
@@ -28,31 +35,39 @@ const examples = [
     "The written examination will be held on 15 January 2027.",
     "Your exam is on 15 January 2027.",
     "आपकी परीक्षा पंद्रह जनवरी दो हज़ार सत्ताईस को है।",
+    "तुमची लेखी परीक्षा १५ जानेवारी २०२७ रोजी आहे.",
+    "আপনার লিখিত পরীক্ষা ১৫ জানুয়ারি ২০২৭ তারিখে হবে।",
   ],
   [
     "Candidates must report to the centre by 9:00 AM. The examination will commence at 10:00 AM.",
     "Arrive by nine in the morning. The exam starts an hour later, at ten.",
     "सुबह नौ बजे तक परीक्षा केंद्र पहुँच जाइए। परीक्षा एक घंटे बाद, दस बजे शुरू होगी।",
+    "सकाळी ९:०० AM पर्यंत परीक्षा केंद्रावर पोहोचा. परीक्षा १०:०० AM वाजता सुरू होईल.",
+    "সকাল ৯:০০ AM এর মধ্যে পরীক্ষা কেন্দ্রে পৌঁছান। পরীক্ষা ১০:০০ AM-এ শুরু হবে।",
   ],
   [
     "Candidates must carry a printed admit card and an original photo ID.",
     "Bring your printed admit card and an original photo ID.",
     "अपना एडमिट कार्ड प्रिंट करके लाएँ और असली फोटो पहचान पत्र साथ रखें।",
+    "छापलेले प्रवेशपत्र आणि मूळ फोटो ओळखपत्र सोबत आणा.",
+    "ছাপানো প্রবেশপত্র ও আসল ছবি-সহ পরিচয়পত্র সঙ্গে আনুন।",
   ],
   [
     "Mobile phones and smartwatches are prohibited in the examination hall.",
     "Leave phones and smartwatches outside the exam hall.",
     "परीक्षा कक्ष में फ़ोन और स्मार्टवॉच ले जाने की अनुमति नहीं है।",
+    "परीक्षा कक्षात फोन आणि स्मार्टवॉच नेण्यास मनाई आहे.",
+    "পরীক্ষার হলে মোবাইল ফোন ও স্মার্টওয়াচ নেওয়া নিষিদ্ধ।",
   ],
 ];
-function sample(hi = false): Lesson {
+function sample(language: Language = "en"): Lesson {
   return {
     title: "Entrance exam notice",
-    language: hi ? "hi" : "en",
-    parts: examples.map(([source, en, hindi]) => ({
+    language,
+    parts: examples.map(([source, en, hi, mr, bn]) => ({
       page: 1,
       source,
-      speech: hi ? hindi : en,
+      speech: { en, hi, mr, bn }[language],
     })),
   };
 }
@@ -141,7 +156,10 @@ function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          language: doc.language,
+          language:
+            doc.parts[pos].speech === doc.parts[pos].source
+              ? sourceVoice(doc.parts[pos].source, doc.language)
+              : doc.language,
           text: doc.parts[pos].speech,
         }),
       });
@@ -181,7 +199,12 @@ function App() {
     const id = seq.current,
       utter = new SpeechSynthesisUtterance(doc.parts[i].speech);
     utter.rate = speed;
-    utter.lang = doc.language === "hi" ? "hi-IN" : "en-IN";
+    utter.lang =
+      languages[
+        doc.parts[i].speech === doc.parts[i].source
+          ? sourceVoice(doc.parts[i].source, doc.language)
+          : doc.language
+      ].code;
     utter.onend = () => {
       if (seq.current !== id) return;
       if (i + 1 < doc.parts.length) {
@@ -355,13 +378,14 @@ function App() {
                 value={doc.language}
                 onChange={(e) => {
                   stop();
-                  const hi = e.target.value === "hi";
+                  const language = e.target.value;
+                  if (!isLanguage(language)) return;
                   setDoc(
                     demo
-                      ? sample(hi)
+                      ? sample(language)
                       : {
                           ...doc,
-                          language: hi ? "hi" : "en",
+                          language,
                           parts: doc.parts.map((p) => ({
                             ...p,
                             speech: p.source,
@@ -369,10 +393,14 @@ function App() {
                         },
                   );
                   setAnswer("");
+                  setQ("");
                 }}
               >
-                <option value="en">English</option>
-                <option value="hi">हिन्दी</option>
+                {languageIds.map((id) => (
+                  <option key={id} value={id}>
+                    {languages[id].label}
+                  </option>
+                ))}
               </select>
             </div>
             {!demo && !token && !share && (
@@ -415,8 +443,7 @@ function App() {
                       ? "Explaining…"
                       : explained
                         ? "Return to source"
-                        : "Explain in " +
-                          (doc.language === "en" ? "English" : "Hindi")}
+                        : "Explain in " + languages[doc.language].name}
                   </button>
                 </div>
                 <div className="info" role="status">
@@ -426,7 +453,7 @@ function App() {
                       ? "Preparing your explanation. You can still read the source."
                       : explained
                         ? "Automatic checks passed, but are not proof of accuracy. Compare names, dates, amounts and conditions with the original before sharing."
-                        : "Check the extracted text first. Explain sends the text to Sarvam and uses credits. Only use non-sensitive documents."}
+                        : "Check the extracted text first. OCR supports English and Hindi; embedded PDF text may include other scripts. Explain sends text to Sarvam and uses credits. Only use non-sensitive documents."}
                 </div>
                 {editing && (
                   <label>
@@ -486,7 +513,15 @@ function App() {
                       {pos + 1} / {doc.parts.length}
                     </span>
                   </div>
-                  <p lang={doc.language}>{part.speech}</p>
+                  <p
+                    lang={
+                      part.speech === part.source
+                        ? sourceVoice(part.source, doc.language)
+                        : doc.language
+                    }
+                  >
+                    {part.speech}
+                  </p>
                   <div className="wave">
                     {Array.from({ length: 63 }, (_, i) => (
                       <i
@@ -554,9 +589,7 @@ function App() {
                       aria-pressed={quiz}
                       onClick={() => setQuiz(true)}
                     >
-                      {doc.language === "hi"
-                        ? "समझ जाँचें"
-                        : "Check understanding"}
+                      {languages[doc.language].check}
                     </button>
                   </div>
                   {quiz ? (
@@ -622,9 +655,10 @@ function App() {
             </div>
             <footer>
               <ShieldCheck />
-              Device speech and keyword search.{" "}
+              Device speech and keyword search. Main interface controls remain
+              in English; practice and voice prompts are localized.{" "}
               {demo
-                ? "The sample includes a Hindi explanation."
+                ? "The sample includes prewritten explanations in English, Hindi, Marathi and Bengali."
                 : explained
                   ? "Review AI explanations against the source."
                   : "Source text plays as written."}
