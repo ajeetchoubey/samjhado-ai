@@ -6,7 +6,7 @@ Turn a short notice into a bilingual reading experience with source-linked expla
 
 From the repository root, use `npm ci`, then `npm run dev`. Open the local Vite URL. Run `npm run check` for tests, type checks and the production build. After a build, `npm start` serves the app on http://127.0.0.1:3000.
 
-For live explanations, set SARVAM_API_KEY in the ignored root .env file and restart the API. Never put this key in a Vite variable or Git. No Sarvam call happens on startup, file import, source editing or sample playback. The independent sarvam.mjs script makes one live call if run manually.
+For live explanations, set SARVAM_API_KEY in the ignored root .env file and restart the API. Never put this key in a Vite variable or Git. No Sarvam call happens on startup, file import, source editing or sample playback. The independent sarvam.mjs script can make one live call if run manually; it reserves an explanation attempt from the same ledger first.
 
 ## Try a notice
 
@@ -17,7 +17,7 @@ For live explanations, set SARVAM_API_KEY in the ignored root .env file and rest
 
 ## Cost and safety
 
-The local API uses sarvam-105b-conversations with a server-only key, a 45-second timeout, no automatic retries, 20 generation attempts per process and a ten-minute in-memory cache. A restart resets that limit. This is not a persistent monetary cap. Use the Indus dashboard to monitor your actual credits.
+The local API uses sarvam-105b-conversations with a server-only key, a 45-second timeout, no automatic retries, a durable daily/total attempt ledger and a ten-minute in-memory cache. Restarting does not reset the attempt limits. The ledger is not a monetary cap. Use the Indus dashboard to monitor your actual credits.
 
 The model supplies only numbered explanations. Zod checks alignment. A conservative text guard also compares ordered digit expressions (Latin and Devanagari numerals, rupee units, times and percentages), recognizes a small bilingual set of labels such as reporting/start times, deadlines, fees/deposits and discounts, and checks explicit negation and conditional markers. For a recognized source label, the generated clause must have the same unambiguous label and explicit condition/limit markers. This catches common swapped values and labels, dropped negatives, and changed clauses that a sorted numeric-token check misses. Uncertain or mismatched generations are withheld rather than shown or silently retried; the original remains readable. The guard cannot certify facts, perform full semantic comparison, or catch all reversed relationships. It may reject equivalent rephrasings, especially idioms and unlabeled quantities. Review against the source before sharing.
 
@@ -31,13 +31,13 @@ Extend guided practice beyond exact detail recall and self-assessment, then add 
 
 For imported notices, tap **Sarvam voice · current passage** to send the displayed narration (up to 900 characters) to Bulbul v3 in Hindi or Indian English. Stop halts playback. A request already sent can still incur charges. Use Listen for device speech if mobile playback is blocked.
 
-The local API shares simultaneous requests and caches MP3s by language and trimmed text in memory until restart. It allows ten synthesis attempts per process including failures, without automatic retries. Cached playback remains available after the limit. Restarting clears audio and resets the counter. This limit is independent of explanation attempts. Neither limit tracks your actual account balance.
+The local API shares simultaneous requests and caches MP3s by language and trimmed text in memory until restart. Each new synthesis reserves one durable speech attempt, including failures, with no automatic retries. Cached playback remains available after the limit. Restarting clears audio but preserves counters, and speech attempts are independent of explanation attempts. The ledger does not track your actual account balance.
 
 ## Ask by voice
 
 In **Find a passage**, record a question in the selected English/Hindi language, then stop or wait for the 15-second recording limit. It is still local until **Send recording** is pressed. Review the editable transcript and press Find to run the existing source-passage search. The notice isn't sent to the transcription service. This is keyword-based passage retrieval, not an unrestricted conversational answer engine.
 
-Use a compatible browser on localhost (or a secure context) and grant microphone permission. If access, recording or transcription fails, type the question instead. The browser converts short recordings into canonical 16 kHz mono PCM WAV. The server checks the byte format, exact payload size and duration (0.25–15 seconds), accepts only local requests, and sends audio to Sarvam [Saaras v4's transcription endpoint](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe) with the server key. The SDK uses a 30-second request timeout and zero retries. The local server allows one active transcription and eight attempts per process, including failures; restarting resets this cap. This is a development safety limit, not a persistent credit ledger.
+Use a compatible browser on localhost (or a secure context) and grant microphone permission. If access, recording or transcription fails, type the question instead. The browser converts short recordings into canonical 16 kHz mono PCM WAV. The server checks the byte format, exact payload size and duration (0.25–15 seconds), accepts only local requests, and sends audio to Sarvam [Saaras v4's transcription endpoint](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe) with the server key. The SDK uses a 30-second request timeout and zero retries. The local server allows one active transcription per process. Each new recording reserves a durable transcription attempt, including failures. Restarting does not reset the counters.
 
 The app does not store recordings or transcripts on the server or attach them to shared links. Sarvam processes the audio when you send it, so speak only non-sensitive information. No voice service request is made during recording, import, playback, or practice.
 
@@ -51,4 +51,29 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory apps/web/demo-dist
 
 Open http://127.0.0.1:4173/. The public walkthrough is a separate bundle with fictional school and library notices, bilingual prewritten explanations, a clearly marked simulated voice transcript, genuine local passage matching, and the same exact-detail/self-reflection practice component used by the app. A compatible installed **local** device voice can read the text; if no local voice is available, the text stays visible. No microphone access, file upload, backend, storage, paid service, secrets or credit consumption is needed. Its HTML uses a restrictive Content Security Policy that disallows outbound connections.
 
-This is an honest walkthrough of the UI, not a live Sarvam demo. The local development application remains the real integration for file import, Sarvam explanations, speech and transcription; it now refuses to bind its API to non-loopback addresses. Do not reverse-proxy or tunnel that API publicly. Before real public service deployment, add authentication, privacy protections and durable per-user/global credit limits.
+This is an honest walkthrough of the UI, not a live Sarvam demo. The local development application remains the real integration for file import, Sarvam explanations, speech and transcription; it now refuses to bind its API to non-loopback addresses. Do not reverse-proxy or tunnel that API publicly. Before real public service deployment, add authentication, privacy protections, per-user limits, and a provider-account monetary/credit budget. The persistent global attempt ledger is a development safeguard, not a complete public security boundary.
+
+## Durable local attempt ledger
+
+On Node 24 the local API uses built-in SQLite (no paid service or additional dependency). The first valid, key-enabled uncached provider request creates `.samjhado-budget/attempts.sqlite` in the project root. The database records only product name, UTC day, daily attempt count, and cumulative attempt count; no document, prompt, transcript, audio, user ID, or key is persisted there. Failed provider requests still consume an attempt. Invalid or keyless requests and cache hits do not. A transaction commits a reservation before any new provider call, even across simultaneous local processes sharing the same ledger file.
+
+| Product | Default daily ceiling (UTC) | Default cumulative ceiling |
+| --- | ---: | ---: |
+| Explain / chat diagnostic | 20 | 60 |
+| Speech synthesis | 10 | 30 |
+| Speech transcription | 8 | 24 |
+
+Optional server-only environment variables can **lower** these ceilings (nonnegative integers; 0 blocks new calls):
+
+```dotenv
+SAMJHADO_EXPLAIN_DAILY=10
+SAMJHADO_EXPLAIN_TOTAL=20
+SAMJHADO_SPEECH_DAILY=5
+SAMJHADO_SPEECH_TOTAL=10
+SAMJHADO_TRANSCRIBE_DAILY=4
+SAMJHADO_TRANSCRIBE_TOTAL=8
+```
+
+Keep one persistent ledger on a local disk and back it up as needed. The optional `SAMJHADO_BUDGET_FILE` must be an absolute path outside the web app into a writable, private directory. Do not put it in the public static bundle, commit it to Git, change the path, delete it or restore an older backup to evade the limits. A new file starts new counters; this guard cannot prevent an administrator from deliberately replacing its state. Corrupt, malformed, locked, inaccessible or clock-regressed state fails closed (503) for new provider calls; reaching either ceiling returns 429. A UTC day change refreshes only the daily allowance. Process restarts never reset a retained ledger. Cached explanations/playback and local reading, practice and keyword search need no provider reservation.
+
+These ceilings count **requests**, not tokens, audio duration billing or money, so check the Sarvam account balance independently. For any future live reviewer-accessible service, use a stable persistent disk, authenticate reviewers and add per-user/rate/concurrency limits, provider credit caps, TLS and privacy controls. Do not expose the local API or its key through a tunnel.

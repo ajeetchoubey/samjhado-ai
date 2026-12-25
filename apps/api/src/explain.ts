@@ -1,3 +1,4 @@
+import { takeAttempt, budgetProblem, type Take } from "./budget.ts";
 import { groundingFailure } from "./grounding.ts";
 import type express from "express";
 import { SarvamAIClient } from "sarvamai";
@@ -107,8 +108,8 @@ export const generate: Generator = async (input) => {
 export function explanationRoute(
   run: Generator = generate,
   enabled = () => !!process.env.SARVAM_API_KEY?.trim(),
+  reserve: Take = takeAttempt,
 ): RequestHandler {
-  let remaining = 20;
   const cache = new Map<string, { until: number; task: Promise<Check> }>();
   return async (req, res) => {
     const fail = (code: number, error: string) =>
@@ -133,12 +134,11 @@ export function explanationRoute(
       if (item.until <= Date.now()) cache.delete(id);
     let task = cache.get(key)?.task;
     if (!task) {
-      if (remaining <= 0)
-        return void fail(
-          429,
-          "Local limit reached. Check your Indus balance before restarting the API.",
-        );
-      remaining--;
+      const decision = reserve("explain");
+      if (decision !== "ok") {
+        const problem = budgetProblem(decision);
+        return void fail(problem.status, problem.error);
+      }
       task = Promise.resolve()
         .then(() => run(parsed.data))
         .then((raw) => validateDetailed(parsed.data, raw));

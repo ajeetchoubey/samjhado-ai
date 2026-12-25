@@ -1,3 +1,4 @@
+import { memoryBudget } from "./budget.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
@@ -32,6 +33,7 @@ test("identical explanations share one operation and large inputs are rejected",
           return good;
         },
         () => true,
+        memoryBudget(),
       ),
     )
     .listen(0, "127.0.0.1");
@@ -178,6 +180,7 @@ test("unsafe provider result is withheld, not cached as accepted, and never auto
           };
         },
         () => true,
+        memoryBudget(),
       ),
     )
     .listen(0, "127.0.0.1");

@@ -1,3 +1,4 @@
+import { takeAttempt, budgetProblem, type Take } from "./budget.ts";
 import express from "express";
 import { SarvamAIClient } from "sarvamai";
 
@@ -53,9 +54,9 @@ const generate: Run = async (audio, language) => {
 export function transcriptionRoute(
   run: Run = generate,
   enabled = () => !!process.env.SARVAM_API_KEY?.trim(),
+  reserve: Take = takeAttempt,
 ): express.Router {
-  let remaining = 8,
-    active = false;
+  let active = false;
   const route = express.Router();
   route.post(
     "/",
@@ -80,20 +81,19 @@ export function transcriptionRoute(
           .status(400)
           .json({ error: "Record 0.25 to 15 seconds of audio." });
       if (!enabled())
-        return void res
-          .status(503)
-          .json({
-            error:
-              "Voice search needs SARVAM_API_KEY. You can type your question instead.",
-          });
-      if (!remaining || active)
-        return void res
-          .status(429)
-          .json({
-            error:
-              "The local voice limit is reached or a recording is processing. You can still type.",
-          });
-      remaining--;
+        return void res.status(503).json({
+          error:
+            "Voice search needs SARVAM_API_KEY. You can type your question instead.",
+        });
+      if (active)
+        return void res.status(429).json({
+          error: "A recording is already processing. You can still type.",
+        });
+      const decision = reserve("transcribe");
+      if (decision !== "ok") {
+        const problem = budgetProblem(decision);
+        return void res.status(problem.status).json({ error: problem.error });
+      }
       active = true;
       // No recording or transcript persistence, no retries, and no document content sent to Sarvam.
       try {
@@ -103,20 +103,16 @@ export function transcriptionRoute(
           !result.trim() ||
           result.trim().length > 350
         )
-          return void res
-            .status(422)
-            .json({
-              error:
-                "No short transcript returned. Try typing or record a shorter question.",
-            });
+          return void res.status(422).json({
+            error:
+              "No short transcript returned. Try typing or record a shorter question.",
+          });
         res.json({ transcript: result.trim() });
       } catch {
-        res
-          .status(502)
-          .json({
-            error:
-              "Transcription unavailable. Your recording was not saved by this app. You can type instead.",
-          });
+        res.status(502).json({
+          error:
+            "Transcription unavailable. Your recording was not saved by this app. You can type instead.",
+        });
       } finally {
         active = false;
       }

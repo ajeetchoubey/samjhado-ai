@@ -1,3 +1,4 @@
+import { takeAttempt, budgetProblem, type Take } from "./budget.ts";
 import { SarvamAIClient } from "sarvamai";
 import type { RequestHandler } from "express";
 import { z } from "zod";
@@ -26,9 +27,11 @@ async function synthesize({ text, language }: z.infer<typeof passage>) {
   return audio;
 }
 
-export function speechRoute(run = synthesize): RequestHandler {
+export function speechRoute(
+  run = synthesize,
+  reserve: Take = takeAttempt,
+): RequestHandler {
   const cache = new Map<string, Promise<Buffer>>();
-  let remaining = 10;
   return async (req, res) => {
     if (!localJson(req)) return void res.sendStatus(403);
     const input = passage.safeParse(req.body);
@@ -36,10 +39,13 @@ export function speechRoute(run = synthesize): RequestHandler {
     const key = JSON.stringify(input.data);
     let task = cache.get(key);
     if (!task) {
-      if (!remaining) return void res.sendStatus(429);
       if (!process.env.SARVAM_API_KEY?.trim()) return void res.sendStatus(503);
-      remaining--;
-      task = run(input.data);
+      const decision = reserve("speech");
+      if (decision !== "ok") {
+        const problem = budgetProblem(decision);
+        return void res.status(problem.status).json({ error: problem.error });
+      }
+      task = Promise.resolve().then(() => run(input.data));
       cache.set(key, task);
     }
     try {

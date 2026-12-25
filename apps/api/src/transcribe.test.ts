@@ -1,3 +1,4 @@
+import { memoryBudget } from "./budget.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
@@ -59,6 +60,7 @@ test("transcription validates before charging, caps concurrent and total attempt
           return "When should I arrive?";
         },
         () => enabled,
+        memoryBudget(),
       ),
     )
     .listen(0, "127.0.0.1");

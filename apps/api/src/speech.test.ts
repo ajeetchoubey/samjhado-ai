@@ -1,3 +1,4 @@
+import { memoryBudget } from "./budget.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
@@ -15,7 +16,7 @@ test("speech shares requests, separates languages and caps attempts", async (t) 
         calls++;
         if (language === "hi") throw Error();
         return Buffer.from("audio");
-      }),
+      }, memoryBudget()),
     )
     .listen(0, "127.0.0.1");
   t.after(() => {
