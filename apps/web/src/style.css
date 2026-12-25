@@ -427,3 +427,13 @@ h1 {
   outline: 3px solid #167659;
   outline-offset: 2px;
 }
+.voice-question {
+  border-top: 1px solid #d4dfd9;
+  margin-top: 18px;
+}
+.voice-question button {
+  min-height: 44px;
+}
+.voice-question [role="status"]:empty {
+  display: none;
+}

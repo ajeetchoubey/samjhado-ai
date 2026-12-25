@@ -1,3 +1,4 @@
+import { VoiceQuestion } from "./VoiceQuestion";
 import { RecallPractice } from "./RecallPractice";
 import { extract } from "./extract";
 import { useState, useEffect, useRef } from "react";
@@ -601,6 +602,19 @@ function App() {
                         {answer ||
                           "Search the text by keyword. The matching passage is highlighted."}
                       </div>
+                      <VoiceQuestion
+                        key={JSON.stringify([
+                          doc.title,
+                          doc.language,
+                          doc.parts.map((p) => p.source),
+                        ])}
+                        language={doc.language}
+                        disabled={busy || editing || loading || play}
+                        onTranscript={(text) => {
+                          setQ(text);
+                          setAnswer("");
+                        }}
+                      />
                     </>
                   )}
                 </section>

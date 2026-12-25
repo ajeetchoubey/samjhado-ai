@@ -32,3 +32,11 @@ Extend guided practice beyond exact detail recall and self-assessment, then add 
 For imported notices, tap **Sarvam voice · current passage** to send the displayed narration (up to 900 characters) to Bulbul v3 in Hindi or Indian English. Stop halts playback. A request already sent can still incur charges. Use Listen for device speech if mobile playback is blocked.
 
 The local API shares simultaneous requests and caches MP3s by language and trimmed text in memory until restart. It allows ten synthesis attempts per process including failures, without automatic retries. Cached playback remains available after the limit. Restarting clears audio and resets the counter. This limit is independent of explanation attempts. Neither limit tracks your actual account balance.
+
+## Ask by voice
+
+In **Find a passage**, record a question in the selected English/Hindi language, then stop or wait for the 15-second recording limit. It is still local until **Send recording** is pressed. Review the editable transcript and press Find to run the existing source-passage search. The notice isn't sent to the transcription service. This is keyword-based passage retrieval, not an unrestricted conversational answer engine.
+
+Use a compatible browser on localhost (or a secure context) and grant microphone permission. If access, recording or transcription fails, type the question instead. The browser converts short recordings into canonical 16 kHz mono PCM WAV. The server checks the byte format, exact payload size and duration (0.25–15 seconds), accepts only local requests, and sends audio to Sarvam [Saaras v4's transcription endpoint](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe) with the server key. The SDK uses a 30-second request timeout and zero retries. The local server allows one active transcription and eight attempts per process, including failures; restarting resets this cap. This is a development safety limit, not a persistent credit ledger.
+
+The app does not store recordings or transcripts on the server or attach them to shared links. Sarvam processes the audio when you send it, so speak only non-sensitive information. No voice service request is made during recording, import, playback, or practice.

@@ -1,3 +1,4 @@
+import { transcriptionRoute } from "./transcribe.ts";
 import { speechRoute } from "./speech.ts";
 import { explanationRoute } from "./explain.ts";
 import express from "express";
@@ -30,6 +31,7 @@ app.get("/api/health", (_, res) =>
   res.json({ ok: true, configured: !!process.env.SARVAM_API_KEY?.trim() }),
 );
 app.post("/api/speech", speechRoute());
+app.use("/api/transcribe", transcriptionRoute());
 app.post("/api/explain", explanationRoute());
 app.post("/api/ask", async (req, res) => {
   const parsed = z
