@@ -437,3 +437,52 @@ h1 {
 .voice-question [role="status"]:empty {
   display: none;
 }
+
+.notice-chat [role="log"] {
+  position: relative;
+  max-height: 340px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.turn p {
+  margin: 8px 0;
+}
+.turn .asked {
+  width: fit-content;
+  max-width: 90%;
+  margin-left: auto;
+  padding: 8px 14px;
+  background: #105849;
+  color: white;
+  border-radius: 16px 16px 3px 16px;
+}
+.turn .citation {
+  display: grid;
+  width: 100%;
+  margin: 8px 0;
+  background: #f1f7f1;
+  text-align: left;
+  gap: 4px;
+}
+.citation span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #106750;
+  font-size: 13px;
+}
+.citation q {
+  font: 16px/1.45 Georgia, serif;
+}
+.notice-chat .recall-actions:not(:empty) {
+  margin-top: 12px;
+}
+.notice-chat input {
+  width: 100%;
+}
+.tabs button {
+  min-height: 44px;
+}
+.player > button {
+  color: #105849;
+}

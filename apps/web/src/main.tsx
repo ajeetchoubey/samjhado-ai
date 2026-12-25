@@ -1,3 +1,4 @@
+import { NoticeChat } from "./NoticeChat";
 import { VoiceQuestion } from "./VoiceQuestion";
 import { RecallPractice } from "./RecallPractice";
 import { extract } from "./extract";
@@ -90,7 +91,7 @@ function App() {
     [answer, setAnswer] = useState(""),
     [loading, setLoading] = useState(!!token),
     [err, error] = useState(""),
-    [quiz, setQuiz] = useState(false);
+    [tab, setTab] = useState<"find" | "chat" | "quiz">("find");
   const [share, setShare] = useState<{
       url: string;
       owner: string;
@@ -205,7 +206,7 @@ function App() {
     move(0);
     setDoc(d);
     setDemo(isDemo);
-    setQuiz(false);
+    setTab("find");
     setQ("");
   }
   async function create() {
@@ -544,22 +545,58 @@ function App() {
                 <section>
                   <div className="tabs">
                     <button
-                      className={!quiz ? "on" : ""}
-                      onClick={() => setQuiz(false)}
+                      className={tab === "find" ? "on" : ""}
+                      aria-pressed={tab === "find"}
+                      onClick={() => setTab("find")}
                     >
                       Find a passage
                     </button>
+                    {!token && (
+                      <button
+                        className={tab === "chat" ? "on" : ""}
+                        aria-pressed={tab === "chat"}
+                        onClick={() => setTab("chat")}
+                      >
+                        {doc.language === "hi" ? "AI से पूछें" : "Ask AI"}
+                      </button>
+                    )}
                     <button
-                      className={quiz ? "on" : ""}
-                      aria-pressed={quiz}
-                      onClick={() => setQuiz(true)}
+                      className={tab === "quiz" ? "on" : ""}
+                      aria-pressed={tab === "quiz"}
+                      onClick={() => setTab("quiz")}
                     >
                       {doc.language === "hi"
                         ? "समझ जाँचें"
                         : "Check understanding"}
                     </button>
                   </div>
-                  {quiz ? (
+                  {!token && (
+                    <div hidden={tab !== "chat"}>
+                      <NoticeChat
+                        key={JSON.stringify([
+                          doc.language,
+                          doc.parts.map((p) => p.source),
+                        ])}
+                        doc={doc}
+                        disabled={editing || busy}
+                        onSource={(i) => {
+                          move(i);
+                          const source =
+                            document.querySelectorAll<HTMLButtonElement>(
+                              ".passages button",
+                            )[i];
+                          source?.focus({ preventScroll: true });
+                          source?.scrollIntoView({ block: "center" });
+                        }}
+                        onSearch={(query) => {
+                          setTab("find");
+                          setQ(query);
+                          setAnswer("");
+                        }}
+                      />
+                    </div>
+                  )}
+                  {tab === "chat" ? null : tab === "quiz" ? (
                     <RecallPractice
                       key={JSON.stringify([pos, part.source, doc.language])}
                       source={part.source}

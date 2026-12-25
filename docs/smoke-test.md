@@ -25,3 +25,15 @@ The unit/integration tests inject a fake transcription function. Browser tests s
 Run `npm run build:demo`, then serve only `apps/web/demo-dist` on localhost. Try the walkthrough at a 375-pixel viewport and a desktop viewport. The banner must visibly describe prewritten explanations and simulated voice transcripts. View the source, show the English explanation, switch the language to Hindi and show the Hindi explanation. Try **Use simulated voice transcript**: the editable field should fill, but the matching passage must not change until you press Find. Find the arrival passage, check your understanding, enter the start time as a wrong answer and the arrival time in Hindi digits as a correct one. Switch to the other synthetic notice and search for an unrelated phrase; the app should return no matching passage.
 
 Check the browser Network panel: loading the production walkthrough should request only the static HTML, CSS and JavaScript, and the interaction should not send any API request. No browser CSP policy violation, JavaScript error, or horizontal overflow should occur. The local development API rejects `HOST=0.0.0.0`; do not expose it through a public reverse proxy. The demo and its regression tests neither need nor check a Sarvam API key.
+
+## Notice chat
+
+With no Sarvam key configured, open **Ask AI** on the example. Ask “When should I arrive?” and check that the missing-key message appears. Select **Use free keyword search** and **Find**. Passage 2 should be highlighted. Check that neither shared recipients nor the public walkthrough see an Ask AI tab.
+
+For a simulated response, intercept POST /api/question in browser tests and return the following JSON for “What should I bring?” on the exam example.
+
+```json
+{"answer":"Bring a printed admit card and an original photo ID.","citations":[{"id":3,"quote":"Candidates must carry a printed admit card and an original photo ID."}]}
+```
+
+Select the citation and check that passage 3 receives focus. Ask a follow-up and inspect the request. Its history should contain the earlier question and source ID 3. Simulate an unsupported question with `{"answer":"","citations":[]}` and verify the missing-information message. Switch languages and verify that the chat clears. Test **Clear chat** during a delayed response and confirm that the old response never reappears.

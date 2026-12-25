@@ -1,3 +1,4 @@
+import { questionRoute } from "./question.ts";
 import { transcriptionRoute } from "./transcribe.ts";
 import { speechRoute } from "./speech.ts";
 import { explanationRoute } from "./explain.ts";
@@ -33,6 +34,7 @@ app.get("/api/health", (_, res) =>
 app.post("/api/speech", speechRoute());
 app.use("/api/transcribe", transcriptionRoute());
 app.post("/api/explain", explanationRoute());
+app.post("/api/question", questionRoute());
 app.post("/api/ask", async (req, res) => {
   const parsed = z
     .object({ doc: lesson, query: z.string().trim().min(1).max(350) })
