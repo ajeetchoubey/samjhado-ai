@@ -26,3 +26,9 @@ Use non-sensitive examples only. Search and sharing send extracted text to the l
 ## Next
 
 Add real teach-back feedback, Sarvam speech services and authenticated private storage. Add a durable credit ledger before opening the service to other users. A Telegram interface can then reuse the same explanation workflow.
+
+## Sarvam playback
+
+For imported notices, tap **Sarvam voice · current passage** to send the displayed narration (up to 900 characters) to Bulbul v3 in Hindi or Indian English. Stop halts playback. A request already sent can still incur charges. Use Listen for device speech if mobile playback is blocked.
+
+The local API shares simultaneous requests and caches MP3s by language and trimmed text in memory until restart. It allows ten synthesis attempts per process including failures, without automatic retries. Cached playback remains available after the limit. Restarting clears audio and resets the counter. This limit is independent of explanation attempts. Neither limit tracks the 1,100-credit account balance.

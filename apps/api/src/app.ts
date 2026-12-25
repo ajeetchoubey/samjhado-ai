@@ -1,3 +1,4 @@
+import { speechRoute } from "./speech.ts";
 import { explanationRoute } from "./explain.ts";
 import express from "express";
 import { randomBytes, createHash } from "node:crypto";
@@ -28,6 +29,7 @@ app.use(
 app.get("/api/health", (_, res) =>
   res.json({ ok: true, configured: !!process.env.SARVAM_API_KEY?.trim() }),
 );
+app.post("/api/speech", speechRoute());
 app.post("/api/explain", explanationRoute());
 app.post("/api/ask", async (req, res) => {
   const parsed = z

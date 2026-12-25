@@ -114,7 +114,10 @@ function App() {
         })
         .catch((e) => error(e.message));
   }, []);
+  const player = useRef<HTMLAudioElement | null>(null);
   function stop() {
+    player.current?.pause();
+    player.current = null;
     seq.current++;
     window.speechSynthesis?.cancel();
     setPlay(false);
@@ -124,6 +127,49 @@ function App() {
     setPos(i);
     setAnswer("");
     error("");
+  }
+  async function narrate() {
+    stop();
+    const id = seq.current;
+    const audio = new Audio();
+    player.current = audio;
+    setPlay(true);
+    error("");
+    try {
+      const response = await fetch("/api/speech", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: doc.language,
+          text: doc.parts[pos].speech,
+        }),
+      });
+      if (!response.ok) throw Error();
+      const blob = await response.blob();
+      if (id !== seq.current) return;
+      const url = URL.createObjectURL(blob);
+      audio.src = url;
+      audio.playbackRate = speed;
+      audio.onended = () => {
+        if (id === seq.current) stop();
+      };
+      audio.onerror = () => {
+        if (id === seq.current) {
+          stop();
+          error("Audio unavailable. Try Listen for device speech.");
+        }
+      };
+      try {
+        await audio.play();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      if (id === seq.current) {
+        stop();
+        error("Sarvam playback unavailable. Try Listen for device speech.");
+      }
+    }
   }
   function speak(i: number) {
     stop();
@@ -455,6 +501,11 @@ function App() {
                       />
                     ))}
                   </div>
+                  {!demo && (
+                    <button disabled={play || busy} onClick={narrate}>
+                      Sarvam voice · current passage
+                    </button>
+                  )}
                   <div className="controls">
                     <button
                       aria-label="Previous"

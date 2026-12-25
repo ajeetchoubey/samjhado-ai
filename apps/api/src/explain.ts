@@ -1,3 +1,4 @@
+import type express from "express";
 import { SarvamAIClient } from "sarvamai";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -108,15 +109,7 @@ export function explanationRoute(
   return async (req, res) => {
     const fail = (code: number, error: string) =>
       res.status(code).json({ error });
-    const origin = req.get("origin");
-    if (
-      !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
-        req.socket.remoteAddress ?? "",
-      ) ||
-      (origin &&
-        !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) ||
-      !req.is("application/json")
-    )
+    if (!localJson(req))
       return void fail(403, "Only local development requests are allowed.");
     const parsed = requestSchema.safeParse(req.body);
     if (!parsed.success)
@@ -179,4 +172,15 @@ export function explanationRoute(
       );
     }
   };
+}
+
+export function localJson(req: express.Request) {
+  const origin = req.get("origin");
+  return !(
+    !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+      req.socket.remoteAddress ?? "",
+    ) ||
+    (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) ||
+    !req.is("application/json")
+  );
 }
