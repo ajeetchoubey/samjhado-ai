@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "build:demo": "vite build --config vite.demo.config.ts"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",

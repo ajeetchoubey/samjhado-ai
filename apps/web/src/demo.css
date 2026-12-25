@@ -1,0 +1,54 @@
+body {
+  margin: 0;
+}
+.demo-main {
+  padding-top: 24px;
+  padding-bottom: 42px;
+}
+.demo-banner {
+  margin-bottom: 18px;
+  background: linear-gradient(135deg, #e1f4df, #fff);
+}
+.demo-banner p {
+  max-width: 760px;
+}
+.demo-banner p:last-child {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #235447;
+  font-size: 14px;
+}
+.demo-main .title {
+  margin: 24px auto 18px;
+}
+.demo-main .generator label {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  flex: 1 1 180px;
+}
+.demo-main .generator select {
+  max-width: 100%;
+}
+.demo-main button {
+  min-height: 44px;
+}
+.demo-main .player [role="status"] {
+  color: #e0f4dc;
+  font-size: 13px;
+  margin-top: 10px;
+}
+@media (max-width: 420px) {
+  header .wrap {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 6px;
+  }
+  header .wrap small {
+    font-size: 10px;
+  }
+  .demo-main {
+    padding-top: 15px;
+  }
+}

@@ -40,3 +40,15 @@ In **Find a passage**, record a question in the selected English/Hindi language,
 Use a compatible browser on localhost (or a secure context) and grant microphone permission. If access, recording or transcription fails, type the question instead. The browser converts short recordings into canonical 16 kHz mono PCM WAV. The server checks the byte format, exact payload size and duration (0.25–15 seconds), accepts only local requests, and sends audio to Sarvam [Saaras v4's transcription endpoint](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe) with the server key. The SDK uses a 30-second request timeout and zero retries. The local server allows one active transcription and eight attempts per process, including failures; restarting resets this cap. This is a development safety limit, not a persistent credit ledger.
 
 The app does not store recordings or transcripts on the server or attach them to shared links. Sarvam processes the audio when you send it, so speak only non-sensitive information. No voice service request is made during recording, import, playback, or practice.
+
+## Public walkthrough (safe, zero-credit static demo)
+
+For a reviewable public prototype without a server or credential, run `npm ci` and `npm run build:demo`. Serve **only** `apps/web/demo-dist/` on a static host, at a root or subpath. For a local preview:
+
+```sh
+python3 -m http.server 4173 --bind 127.0.0.1 --directory apps/web/demo-dist
+```
+
+Open http://127.0.0.1:4173/. The public walkthrough is a separate bundle with fictional school and library notices, bilingual prewritten explanations, a clearly marked simulated voice transcript, genuine local passage matching, and the same exact-detail/self-reflection practice component used by the app. A compatible installed **local** device voice can read the text; if no local voice is available, the text stays visible. No microphone access, file upload, backend, storage, paid service, secrets or credit consumption is needed. Its HTML uses a restrictive Content Security Policy that disallows outbound connections.
+
+This is an honest walkthrough of the UI, not a live Sarvam demo. The local development application remains the real integration for file import, Sarvam explanations, speech and transcription; it now refuses to bind its API to non-loopback addresses. Do not reverse-proxy or tunnel that API publicly. Before real public service deployment, add authentication, privacy protections and durable per-user/global credit limits.

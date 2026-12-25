@@ -13,7 +13,8 @@
     "build": "tsc --noEmit && npm run build -w web",
     "start": "npm run start -w api",
     "test": "node --test apps/api/src/*.test.ts",
-    "check": "npm test && npm run build"
+    "check": "npm test && npm run build && npm run build:demo",
+    "build:demo": "npm run build:demo -w web"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
