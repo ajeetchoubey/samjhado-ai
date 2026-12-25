@@ -1,3 +1,4 @@
+import { translate, languageName } from "./locale";
 import type { Language } from "../../shared/languages.ts";
 import { useEffect, useRef, useState } from "react";
 import { Mic } from "lucide-react";
@@ -55,7 +56,7 @@ const copy = {
     discard: "हटवा",
     cancel: "रद्द करा",
     sending: "आवाजाचे शब्दांत रूपांतर होत आहे…",
-    review: "शोध बॉक्समध्ये प्रश्न वाचून दुरुस्त करा, नंतर Find दाबा.",
+    review: "शोध बॉक्समध्ये प्रश्न वाचून दुरुस्त करा, नंतर शोधा दाबा.",
     unavailable: "मायक्रोफोन किंवा रेकॉर्डिंग उपलब्ध नाही. प्रश्न लिहू शकता.",
     failed: "रेकॉर्डिंगचे शब्दांत रूपांतर झाले नाही. प्रश्न लिहा किंवा पुन्हा रेकॉर्ड करा.",
     unsupported: "या ब्राउझरमध्ये आवाजाने शोध उपलब्ध नाही. प्रश्न लिहू शकता.",
@@ -72,7 +73,7 @@ const copy = {
     discard: "মুছে ফেলুন",
     cancel: "বাতিল করুন",
     sending: "কণ্ঠকে লেখায় রূপান্তর করা হচ্ছে…",
-    review: "সার্চ বক্সে লেখাটি পড়ে সংশোধন করুন, তারপর Find চাপুন।",
+    review: "সার্চ বক্সে লেখাটি পড়ে সংশোধন করুন, তারপর খুঁজে দেখুন চাপুন।",
     unavailable: "মাইক্রোফোন বা রেকর্ডিং উপলব্ধ নয়। প্রশ্ন লিখতে পারেন।",
     failed: "রেকর্ডিংকে লেখায় রূপান্তর করা যায়নি। প্রশ্ন লিখুন বা আবার রেকর্ড করুন।",
     unsupported: "এই ব্রাউজারে কণ্ঠে খোঁজা যায় না। প্রশ্ন লিখতে পারেন।",
@@ -81,14 +82,16 @@ const copy = {
 
 export function VoiceQuestion({
   language,
+  uiLanguage = language,
   disabled,
   onTranscript,
 }: {
   language: Language;
+  uiLanguage?: Language;
   disabled: boolean;
   onTranscript: (text: string) => void;
 }) {
-  const t = copy[language];
+  const t = copy[uiLanguage];
   const [phase, setPhase] = useState<Phase>("idle"),
     [notice, setNotice] = useState("");
   const session = useRef(0),
@@ -225,7 +228,12 @@ export function VoiceQuestion({
     typeof AudioContext !== "undefined" &&
     typeof OfflineAudioContext !== "undefined";
   return (
-    <div className="voice-question" lang={language}>
+    <div className="voice-question" lang={uiLanguage}>
+      <p className="info">
+        {translate(uiLanguage, "questionLanguage", {
+          language: languageName(uiLanguage, language),
+        })}
+      </p>
       <p className="info">{supported ? t.notice : t.unsupported}</p>
       {supported && (
         <div className="recall-actions">

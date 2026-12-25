@@ -1,3 +1,4 @@
+import { translate, type MessageKey } from "./locale";
 import {
   languageIds,
   languages,
@@ -29,6 +30,13 @@ function DemoApp() {
     [answer, setAnswer] = useState("");
   const [quiz, setQuiz] = useState(false),
     [feedback, setFeedback] = useState("");
+  const t = (key: MessageKey, vars?: Record<string, string | number>) =>
+    translate(language, key, vars);
+  const demoTitle = (id: string) =>
+    t(id === "school" ? "schoolSample" : "librarySample");
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   const doc = loadDemo(id, language, explained)!;
   const part = doc.parts[pos];
   const stop = () => window.speechSynthesis?.cancel();
@@ -54,19 +62,14 @@ function DemoApp() {
           v.lang.toLowerCase().startsWith(explained ? language : "en"),
       );
     if (!voice) {
-      setFeedback(
-        "No installed local voice found for this language. Read the text above.",
-      );
+      setFeedback(t("noLocalVoice"));
       return;
     }
     const utter = new SpeechSynthesisUtterance(part.speech);
     utter.voice = voice;
     utter.lang = voice.lang;
-    utter.onerror = () =>
-      setFeedback(
-        "Device playback unavailable. The transcript is always visible.",
-      );
-    setFeedback("Playing with your installed device voice.");
+    utter.onerror = () => setFeedback(t("audioError"));
+    setFeedback(t("playingDevice"));
     synth.speak(utter);
   }
   return (
@@ -77,27 +80,22 @@ function DemoApp() {
             <AudioLines />
             SamjhaDo<span>AI</span>
           </span>
-          <small>TRACK 6 · CALL FAMILY MORE</small>
+          <small>{t("demoTrack")}</small>
         </div>
       </header>
       <main className="wrap demo-main">
-        <section className="demo-banner" aria-label="Demo disclosure">
-          <small>GUIDED PUBLIC DEMO · SYNTHETIC DATA</small>
-          <h1>Help the family understand.</h1>
+        <section className="demo-banner" aria-label={t("demoDisclosure")}>
+          <small>{t("demoDisclosure")}</small>
+          <h1>{t("demoHeading")}</h1>
+          <p>{t("demoIntro")}</p>
           <p>
-            Review a notice, read it in simpler words, find the right passage,
-            and practice explaining it back.
-          </p>
-          <p>
-            <ShieldCheck /> This walkthrough uses fictional documents and
-            prewritten explanations. Voice questions are simulated; it does not
-            call Sarvam, record audio, or upload documents.
+            <ShieldCheck /> {t("demoWarning")}
           </p>
         </section>
         <section className="generator">
           <div>
             <label>
-              Choose a sample notice{" "}
+              {t("chooseSample")}{" "}
               <select
                 value={id}
                 onChange={(e) => {
@@ -107,13 +105,13 @@ function DemoApp() {
               >
                 {demoNotices.map((n) => (
                   <option key={n.id} value={n.id}>
-                    {n.title}
+                    {demoTitle(n.id)}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Explanation language{" "}
+              {t("explanationLanguage")}{" "}
               <select
                 value={language}
                 onChange={(e) => {
@@ -137,29 +135,28 @@ function DemoApp() {
                 setFeedback("");
               }}
             >
-              {explained ? "Return to source" : "Show sample explanation"}
+              {explained ? t("returnSource") : t("showSample")}
             </button>
           </div>
           <div className="info">
-            <Check /> No uploads, no credentials, no credits. Main controls are
-            in English; explanations and practice are available in four
-            languages.
+            <Check /> {t("noUploads")}
           </div>
         </section>
         <div className="title">
           <div>
             <small>
-              FICTIONAL NOTICE ·{" "}
-              {explained ? "SAMPLE EXPLANATION" : "SOURCE PREVIEW"}
+              {t("fictional")} ·{" "}
+              {explained ? t("sampleExplanation") : t("sourcePreview")}
             </small>
-            <h1>{doc.title}</h1>
+            <h1>{demoTitle(id)}</h1>
           </div>
         </div>
         <div className="layout">
           <article>
             <div className="top">
               <FileText />
-              Original notice <span>Page {part.page}</span>
+              {t("originalNotice")}{" "}
+              <span>{t("page", { page: part.page })}</span>
             </div>
             <div className="passages">
               {doc.parts.map((p, i) => (
@@ -175,22 +172,20 @@ function DemoApp() {
                   }}
                 >
                   <b>{String(i + 1).padStart(2, "0")}</b>
-                  {p.source}
+                  <span lang="en">{p.source}</span>
                 </button>
               ))}
             </div>
             <div className="info">
               <BookOpen />
-              Select a passage to read and practice.
+              {t("demoChoosePassage")}
             </div>
           </article>
           <aside>
             <section className="player">
               <div className="top">
                 <Headphones />
-                {explained
-                  ? "Prewritten sample explanation"
-                  : "Read original notice"}
+                {explained ? t("prewritten") : t("readOriginal")}
                 <span>
                   {pos + 1}/{doc.parts.length}
                 </span>
@@ -198,7 +193,7 @@ function DemoApp() {
               <p lang={explained ? language : "en"}>{part.speech}</p>
               <div className="controls">
                 <button type="button" className="listen" onClick={listen}>
-                  Listen on device
+                  {t("listenDevice")}
                 </button>
                 <button
                   type="button"
@@ -207,7 +202,7 @@ function DemoApp() {
                     setFeedback("");
                   }}
                 >
-                  Stop
+                  {t("stop")}
                 </button>
               </div>
               <div role="status">{feedback}</div>
@@ -218,13 +213,13 @@ function DemoApp() {
                   className={!quiz ? "on" : ""}
                   onClick={() => setQuiz(false)}
                 >
-                  Find a passage
+                  {t("findPassage")}
                 </button>
                 <button
                   className={quiz ? "on" : ""}
                   onClick={() => setQuiz(true)}
                 >
-                  {languages[language].check}
+                  {t("check")}
                 </button>
               </div>
               {quiz ? (
@@ -237,10 +232,7 @@ function DemoApp() {
                 />
               ) : (
                 <>
-                  <p>
-                    Try a prepared voice transcript. Edit it, then find relevant
-                    text from the notice.
-                  </p>
+                  <p>{t("demoVoiceHint")}</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -249,43 +241,40 @@ function DemoApp() {
                     }}
                   >
                     <Mic />
-                    Use simulated voice transcript
+                    {t("simulatedTranscript")}
                   </button>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       const result = demoSearch(id, query);
                       if (result < 0) {
-                        setAnswer(
-                          "No matching passage. Try a keyword from this notice.",
-                        );
+                        setAnswer(t("noMatch"));
                         return;
                       }
                       stop();
                       setPos(result);
                       setFeedback("");
                       setAnswer(
-                        "Found passage " +
-                          String(result + 1).padStart(2, "0") +
-                          ", page " +
-                          doc.parts[result].page +
-                          ".",
+                        t("foundPassage", {
+                          passage: String(result + 1).padStart(2, "0"),
+                          page: doc.parts[result].page,
+                        }),
                       );
                     }}
                   >
                     <input
-                      aria-label="Search"
+                      aria-label={t("search")}
                       maxLength={350}
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Enter a keyword..."
+                      placeholder={t("enterKeyword")}
                     />
                     <button type="submit" disabled={!query.trim()}>
-                      Find
+                      {t("find")}
                     </button>
                   </form>
                   <p role="status" className="info">
-                    {answer || "Local keyword matching; no generated answer."}
+                    {answer || t("localKeyword")}
                   </p>
                 </>
               )}
@@ -294,10 +283,9 @@ function DemoApp() {
         </div>
         <footer>
           <ShieldCheck />
-          This public demo is entirely static. The local development build has
-          the live Sarvam integrations, document import and temporary sharing.
+          {t("demoFooter")}
         </footer>
-        <button onClick={reset}>Restart walkthrough</button>
+        <button onClick={reset}>{t("restartDemo")}</button>
       </main>
     </>
   );

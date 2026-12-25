@@ -437,3 +437,73 @@ h1 {
 .voice-question [role="status"]:empty {
   display: none;
 }
+
+/* Keep interface controls accessible at narrow widths and for longer translated labels. */
+header .wrap {
+  min-height: 82px;
+  height: auto;
+  padding: 10px 0;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.interface-choice {
+  display: grid;
+  gap: 3px;
+  font-weight: 600;
+  font-size: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.interface-choice select {
+  max-width: 100%;
+  min-height: 40px;
+  padding: 7px 10px;
+}
+.actions {
+  flex-wrap: wrap;
+}
+.title select {
+  max-width: 100%;
+}
+.tabs {
+  flex-wrap: wrap;
+}
+.controls {
+  flex-wrap: wrap;
+}
+.controls button,
+.actions button {
+  min-height: 44px;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #167659;
+  outline-offset: 2px;
+}
+.player button:focus-visible {
+  outline-color: #c4ffa1;
+}
+[role="alert"] details {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  header .wrap {
+    justify-content: flex-start;
+  }
+  .interface-choice {
+    flex: 1 1 130px;
+  }
+  header .actions {
+    flex-basis: 100%;
+  }
+  .generator button {
+    flex: 1 1 auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+}

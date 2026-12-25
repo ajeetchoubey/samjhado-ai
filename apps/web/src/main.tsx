@@ -1,4 +1,10 @@
 import {
+  translate,
+  resolveLocale,
+  languageName,
+  type MessageKey,
+} from "./locale";
+import {
   languageIds,
   languages,
   isLanguage,
@@ -71,6 +77,15 @@ function sample(language: Language = "en"): Lesson {
     })),
   };
 }
+type Problem = { key: MessageKey; detail?: string };
+class UiError extends Error {
+  constructor(
+    readonly key: MessageKey,
+    detail?: string,
+  ) {
+    super(detail);
+  }
+}
 const token = location.hash.match(/^#read=([\w-]+)$/)?.[1];
 async function api(path: string, data?: unknown, owner?: string) {
   const response = await fetch("/api/" + path, {
@@ -81,18 +96,25 @@ async function api(path: string, data?: unknown, owner?: string) {
     },
     body: data ? JSON.stringify(data) : undefined,
   });
-  if (!response.ok && path === "explain") {
+  if (!response.ok) {
     const problem = await response.json().catch(() => null);
-    throw Error(
-      problem?.error || "Generation failed. Check that the API is running.",
+    const key: MessageKey =
+      response.status === 404
+        ? "linkExpired"
+        : response.status === 422 && path === "explain"
+          ? "withheld"
+          : response.status === 429
+            ? "serviceLimit"
+            : response.status === 503
+              ? "serviceUnavailable"
+              : path === "explain"
+                ? "explainError"
+                : "requestError";
+    throw new UiError(
+      key,
+      typeof problem?.error === "string" ? problem.error : undefined,
     );
   }
-  if (!response.ok)
-    throw Error(
-      response.status === 404
-        ? "This link expired or was revoked."
-        : "Could not complete the request. Check the local server and try again.",
-    );
   if (response.status !== 204) return response.json();
 }
 function App() {
@@ -102,9 +124,9 @@ function App() {
     [play, setPlay] = useState(false),
     [speed, setSpeed] = useState(1);
   const [question, setQ] = useState(""),
-    [answer, setAnswer] = useState(""),
+    [answer, setAnswer] = useState<string | null>(""),
     [loading, setLoading] = useState(!!token),
-    [err, error] = useState(""),
+    [err, setErr] = useState<Problem | null>(null),
     [quiz, setQuiz] = useState(false);
   const [share, setShare] = useState<{
       url: string;
@@ -114,6 +136,63 @@ function App() {
     }>(),
     [popup, setPopup] = useState(false),
     [copied, setCopied] = useState(false);
+  const [localeOverride, setLocaleOverride] = useState<Language | null>(null);
+  const locale = resolveLocale(doc.language, localeOverride);
+  const t = (key: MessageKey, vars?: Record<string, string | number>) =>
+    translate(locale, key, vars);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
+  function error(key: MessageKey | "", detail?: string) {
+    setErr(key ? { key, detail } : null);
+  }
+  function showError(e: unknown, fallback: MessageKey = "requestError") {
+    if (e instanceof UiError) error(e.key, e.message || undefined);
+    else error(fallback, e instanceof Error ? e.message : undefined);
+  }
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+  useEffect(() => {
+    if (!popup) return;
+    const previous =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const items = () =>
+      Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]',
+        ),
+      );
+    items()[0]?.focus();
+    function keydown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setPopup(false);
+      }
+      if (e.key === "Tab") {
+        const all = items();
+        if (!all.length) return;
+        if (e.shiftKey && document.activeElement === all[0]) {
+          e.preventDefault();
+          all[all.length - 1].focus();
+        } else if (
+          !e.shiftKey &&
+          document.activeElement === all[all.length - 1]
+        ) {
+          e.preventDefault();
+          all[0].focus();
+        }
+      }
+    }
+    dialog.addEventListener("keydown", keydown);
+    return () => {
+      dialog.removeEventListener("keydown", keydown);
+      previous?.focus();
+    };
+  }, [popup]);
   const seq = useRef(0),
     part = doc.parts[pos];
   useEffect(() => {
@@ -128,7 +207,7 @@ function App() {
           setPos(0);
           setLoading(false);
         })
-        .catch((e) => error(e.message));
+        .catch((e) => showError(e));
   }, []);
   const player = useRef<HTMLAudioElement | null>(null);
   function stop() {
@@ -163,7 +242,16 @@ function App() {
           text: doc.parts[pos].speech,
         }),
       });
-      if (!response.ok) throw Error();
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        const key: MessageKey =
+          response.status === 429
+            ? "serviceLimit"
+            : response.status === 503
+              ? "serviceUnavailable"
+              : "sarvamError";
+        throw new UiError(key, problem?.error);
+      }
       const blob = await response.blob();
       if (id !== seq.current) return;
       const url = URL.createObjectURL(blob);
@@ -175,7 +263,7 @@ function App() {
       audio.onerror = () => {
         if (id === seq.current) {
           stop();
-          error("Audio unavailable. Try Listen for device speech.");
+          error("audioError");
         }
       };
       try {
@@ -183,19 +271,16 @@ function App() {
       } finally {
         URL.revokeObjectURL(url);
       }
-    } catch {
+    } catch (e) {
       if (id === seq.current) {
         stop();
-        error("Sarvam playback unavailable. Try Listen for device speech.");
+        showError(e, "sarvamError");
       }
     }
   }
   function speak(i: number) {
     stop();
-    if (!window.speechSynthesis)
-      return error(
-        "Speech is unavailable in this browser. Read the transcript below.",
-      );
+    if (!window.speechSynthesis) return error("speechUnavailable");
     const id = seq.current,
       utter = new SpeechSynthesisUtterance(doc.parts[i].speech);
     utter.rate = speed;
@@ -215,9 +300,7 @@ function App() {
     utter.onerror = () => {
       if (seq.current === id) {
         setPlay(false);
-        error(
-          "Voice unavailable. Try installing a device voice for this language.",
-        );
+        error("voiceMissing");
       }
     };
     error("");
@@ -234,13 +317,7 @@ function App() {
   async function create() {
     try {
       if (!share) {
-        if (
-          !demo &&
-          !window.confirm(
-            "Create a temporary link that shares all extracted text, including the filename? Use only non-sensitive material.",
-          )
-        )
-          return;
+        if (!demo && !window.confirm(t("shareConfirm"))) return;
         const s = await api("share", doc);
         const url = location.origin + location.pathname + "#read=" + s.id;
         setShare({
@@ -252,7 +329,7 @@ function App() {
       setPopup(true);
       setCopied(false);
     } catch (e) {
-      error(String(e));
+      showError(e);
     }
   }
   useEffect(() => {
@@ -298,7 +375,7 @@ function App() {
         parts: doc.parts.map((p, i) => ({ ...p, speech: speech[i] })),
       });
     } catch (e) {
-      error((e as Error).message);
+      showError(e, "explainError");
     } finally {
       setBusy(false);
     }
@@ -312,68 +389,124 @@ function App() {
             <AudioLines />
             SamjhaDo<span>AI</span>
           </a>
+          <label className="interface-choice">
+            <span>{t("interfaceLanguage")}</span>
+            <select
+              aria-label={t("interfaceLanguage")}
+              value={localeOverride ?? "auto"}
+              onChange={(e) =>
+                setLocaleOverride(
+                  isLanguage(e.target.value) ? e.target.value : null,
+                )
+              }
+            >
+              <option value="auto">{t("followReading")}</option>
+              {languageIds.map((id) => (
+                <option key={id} value={id}>
+                  {languages[id].label}
+                </option>
+              ))}
+            </select>
+          </label>
           {!token && (
             <div className="actions">
-              <label className="upload">
+              <button
+                type="button"
+                className="upload"
+                onClick={() => inputRef.current?.click()}
+                disabled={locked || loading}
+              >
                 <Upload />
-                Open file
-                <input
-                  hidden
-                  disabled={locked || loading}
-                  type="file"
-                  accept="application/pdf,image/jpeg,image/png"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!f) return;
-                    stop();
-                    error("");
-                    setProgress("Opening document…");
-                    setEditing(false);
-                    setLoading(true);
-                    try {
-                      reset(await extract(f, setProgress), false);
-                    } catch (e) {
-                      error(String(e));
-                    } finally {
-                      setLoading(false);
-                    }
-                  }}
-                />
-              </label>
+                {t("upload")}
+              </button>
+              <input
+                ref={inputRef}
+                aria-label={t("upload")}
+                hidden
+                disabled={locked || loading}
+                type="file"
+                accept="application/pdf,image/jpeg,image/png"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!f) return;
+                  stop();
+                  error("");
+                  setProgress("Opening document…");
+                  setEditing(false);
+                  setLoading(true);
+                  try {
+                    reset(
+                      {
+                        ...(await extract(f, setProgress)),
+                        language: doc.language,
+                      },
+                      false,
+                    );
+                  } catch (e) {
+                    showError(e, "extractError");
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+              />
               <button
                 className="primary"
                 disabled={loading || busy || editing}
                 onClick={create}
               >
                 <Share2 />
-                {share ? "Manage link" : "Share"}
+                {share ? t("manageLink") : t("share")}
               </button>
             </div>
           )}
         </div>
       </header>
       <main className="wrap">
-        {err && <p role="alert">{err}</p>}
+        {err && (
+          <div role="alert">
+            {locale === "en" && err.detail ? err.detail : t(err.key)}
+            {locale !== "en" && err.detail && (
+              <details>
+                <summary>{t("technicalDetails")}</summary>
+                <span lang="en">{err.detail}</span>
+              </details>
+            )}
+          </div>
+        )}
         {loading ? (
-          <h2>{err ? "Document unavailable" : progress}</h2>
+          <h2>
+            {err
+              ? t("unavailable")
+              : token
+                ? t("loadingShared")
+                : progress.match(/Reading page (\d+)/)
+                  ? t("readingPage", {
+                      page: progress.match(/Reading page (\d+)/)![1],
+                    })
+                  : t("opening")}
+          </h2>
         ) : (
           <>
             <div className="title">
               <div>
                 <small>
                   {token
-                    ? "SHARED WITH YOU"
+                    ? t("shared")
                     : demo
-                      ? "SAMPLE DOCUMENT"
+                      ? t("sample")
                       : explained
-                        ? "REVIEW EXPLANATION"
-                        : "SOURCE PREVIEW"}
+                        ? t("reviewExplanation")
+                        : t("sourcePreview")}
                 </small>
-                <h1>{doc.title}</h1>
+                <h1>
+                  {demo && doc.title === "Entrance exam notice"
+                    ? t("sampleTitle")
+                    : doc.title}
+                </h1>
               </div>
               <select
-                aria-label="Narration language"
+                aria-label={t("readingLanguage")}
                 disabled={locked}
                 value={doc.language}
                 onChange={(e) => {
@@ -403,12 +536,19 @@ function App() {
                 ))}
               </select>
             </div>
+            {token && (
+              <p className="info">
+                {t("sharedReading", {
+                  language: languageName(locale, doc.language),
+                })}
+              </p>
+            )}
             {!demo && !token && !share && (
               <section className="generator">
                 <div>
-                  <strong>Who is this for?</strong>
+                  <strong>{t("audiencePrompt")}</strong>
                   <select
-                    aria-label="Audience"
+                    aria-label={t("audience")}
                     value={audience}
                     disabled={busy}
                     onChange={(e) => {
@@ -416,9 +556,9 @@ function App() {
                       clearExplanation();
                     }}
                   >
-                    <option value="family">Family</option>
-                    <option value="student">Student</option>
-                    <option value="general">General reader</option>
+                    <option value="family">{t("family")}</option>
+                    <option value="student">{t("student")}</option>
+                    <option value="general">{t("general")}</option>
                   </select>
                   <button
                     disabled={busy}
@@ -427,7 +567,7 @@ function App() {
                       setEditing(!editing);
                     }}
                   >
-                    {editing ? "Done editing" : "Review text"}
+                    {editing ? t("doneEditing") : t("reviewText")}
                   </button>
                   <button
                     className="primary"
@@ -440,25 +580,26 @@ function App() {
                     onClick={explained ? clearExplanation : explain}
                   >
                     {busy
-                      ? "Explaining…"
+                      ? t("explaining")
                       : explained
-                        ? "Return to source"
-                        : "Explain in " + languages[doc.language].name}
+                        ? t("returnSource")
+                        : t("explainIn", {
+                            language: languageName(locale, doc.language),
+                          })}
                   </button>
                 </div>
                 <div className="info" role="status">
                   {tooLong
-                    ? "For AI explanations choose a shorter document (up to 6,000 characters and 16 passages)."
+                    ? t("tooLong")
                     : busy
-                      ? "Preparing your explanation. You can still read the source."
+                      ? t("preparingExplanation")
                       : explained
-                        ? "Automatic checks passed, but are not proof of accuracy. Compare names, dates, amounts and conditions with the original before sharing."
-                        : "Check the extracted text first. OCR supports English and Hindi; embedded PDF text may include other scripts. Explain sends text to Sarvam and uses credits. Only use non-sensitive documents."}
+                        ? t("reviewWarning")
+                        : t("extractionWarning")}
                 </div>
                 {editing && (
                   <label>
-                    Correct passage {pos + 1} below. Select another passage to
-                    edit it. Editing resets the explanation.
+                    {t("correctPassage", { passage: pos + 1 })}
                     <textarea
                       maxLength={1000}
                       value={part.source}
@@ -484,7 +625,8 @@ function App() {
               <article>
                 <div className="top">
                   <FileText />
-                  Source text<span>Page {part.page}</span>
+                  {t("sourceText")}
+                  <span>{t("page", { page: part.page })}</span>
                 </div>
                 <div className="passages">
                   {doc.parts.map((p, i) => (
@@ -495,20 +637,22 @@ function App() {
                       onClick={() => move(i)}
                     >
                       <b>{String(i + 1).padStart(2, "0")}</b>
-                      {p.source}
+                      <span lang={sourceVoice(p.source, doc.language)}>
+                        {p.source}
+                      </span>
                     </button>
                   ))}
                 </div>
                 <div className="info">
                   <BookOpen />
-                  Select a passage to start listening there.
+                  {t("choosePassage")}
                 </div>
               </article>
               <aside>
                 <section className="player">
                   <div className="top">
                     <Headphones />
-                    {demo || explained ? "In simple words" : "Read aloud"}
+                    {demo || explained ? t("simpleWords") : t("readAloud")}
                     <span>
                       {pos + 1} / {doc.parts.length}
                     </span>
@@ -538,12 +682,12 @@ function App() {
                   </div>
                   {!demo && (
                     <button disabled={play || busy} onClick={narrate}>
-                      Sarvam voice · current passage
+                      {t("sarvamVoice")}
                     </button>
                   )}
                   <div className="controls">
                     <button
-                      aria-label="Previous"
+                      aria-label={t("previous")}
                       disabled={!pos}
                       onClick={() => move(pos - 1)}
                     >
@@ -554,10 +698,10 @@ function App() {
                       onClick={() => (play ? stop() : speak(pos))}
                     >
                       {play ? <Pause /> : <Play />}
-                      {play ? "Stop" : "Listen"}
+                      {play ? t("stop") : t("listen")}
                     </button>
                     <button
-                      aria-label="Next"
+                      aria-label={t("next")}
                       disabled={pos === doc.parts.length - 1}
                       onClick={() => move(pos + 1)}
                     >
@@ -565,6 +709,7 @@ function App() {
                     </button>
                     <button
                       className="rate"
+                      aria-label={t("speed", { speed })}
                       onClick={() => {
                         stop();
                         setSpeed(
@@ -582,23 +727,23 @@ function App() {
                       className={!quiz ? "on" : ""}
                       onClick={() => setQuiz(false)}
                     >
-                      Find a passage
+                      {t("findPassage")}
                     </button>
                     <button
                       className={quiz ? "on" : ""}
                       aria-pressed={quiz}
                       onClick={() => setQuiz(true)}
                     >
-                      {languages[doc.language].check}
+                      {t("check")}
                     </button>
                   </div>
                   {quiz ? (
                     <RecallPractice
-                      key={JSON.stringify([pos, part.source, doc.language])}
+                      key={JSON.stringify([pos, part.source, locale])}
                       source={part.source}
                       page={part.page}
                       pos={pos}
-                      language={doc.language}
+                      language={locale}
                     />
                   ) : (
                     <>
@@ -612,36 +757,43 @@ function App() {
                               query: question,
                             });
                             if (r.index >= 0) move(r.index);
-                            setAnswer(r.answer);
+                            setAnswer(r.index < 0 ? null : r.answer);
                           } catch (e) {
-                            error(String(e));
+                            showError(e);
                           }
                         }}
                       >
                         <input
-                          aria-label="Search"
+                          aria-label={t("search")}
                           value={question}
                           maxLength={350}
                           placeholder={
-                            demo ? "When should I arrive?" : "Enter a keyword…"
+                            demo ? t("sampleQuestion") : t("enterKeyword")
                           }
                           onChange={(e) => setQ(e.target.value)}
                         />
-                        <button aria-label="Find">
+                        <button aria-label={t("find")}>
                           <ArrowUp />
                         </button>
                       </form>
                       <div className="info" role="status">
-                        {answer ||
-                          "Search the text by keyword. The matching passage is highlighted."}
+                        {answer === null ? (
+                          t("noMatch")
+                        ) : answer ? (
+                          <span lang={doc.language}>{answer}</span>
+                        ) : (
+                          t("searchHint")
+                        )}
                       </div>
                       <VoiceQuestion
                         key={JSON.stringify([
                           doc.title,
                           doc.language,
+                          locale,
                           doc.parts.map((p) => p.source),
                         ])}
                         language={doc.language}
+                        uiLanguage={locale}
                         disabled={busy || editing || loading || play}
                         onTranscript={(text) => {
                           setQ(text);
@@ -655,49 +807,45 @@ function App() {
             </div>
             <footer>
               <ShieldCheck />
-              Device speech and keyword search. Main interface controls remain
-              in English; practice and voice prompts are localized.{" "}
+              {t("footer")}{" "}
               {demo
-                ? "The sample includes prewritten explanations in English, Hindi, Marathi and Bengali."
+                ? t("sampleFooter")
                 : explained
-                  ? "Review AI explanations against the source."
-                  : "Source text plays as written."}
+                  ? t("reviewFooter")
+                  : t("sourceFooter")}
             </footer>
             {!demo && !locked && (
               <button
                 onClick={() => {
                   setEditing(false);
-                  reset(sample(), true);
+                  reset(sample(doc.language), true);
                 }}
               >
-                Return to sample
+                {t("returnSample")}
               </button>
             )}
-            {share && (
-              <p>
-                Sharing is active. Revoke the link under Manage link to change
-                documents or languages.
-              </p>
-            )}
+            {share && <p>{t("sharingActive")}</p>}
           </>
         )}
       </main>
       {popup && share && (
         <div className="overlay">
-          <section role="dialog" aria-label="Share document">
-            <h2>Share this reading</h2>
-            <p>
-              Anyone with the link can read all extracted text for 24 hours or
-              until the server restarts. Revocation blocks new opens.
-            </p>
-            <img src={share.qr} alt="QR code for this reading" />
+          <section
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("shareDocument")}
+          >
+            <h2>{t("shareReading")}</h2>
+            <p>{t("shareDescription")}</p>
+            <img src={share.qr} alt={t("qrAlt")} />
             <br />
             <a href={share.url} target="_blank" rel="noreferrer">
-              Open recipient view
+              {t("openRecipient")}
             </a>
             <p>
               {["localhost", "127.0.0.1"].includes(location.hostname)
-                ? "Local demo link works on this computer only."
+                ? t("localLink")
                 : ""}
             </p>
             <div className="options">
@@ -708,14 +856,14 @@ function App() {
                     await navigator.clipboard.writeText(share.url);
                     setCopied(true);
                   } catch {
-                    window.prompt("Copy this link", share.url);
+                    window.prompt(t("copyPrompt"), share.url);
                   }
                 }}
               >
                 {copied ? <Check /> : <Copy />}
-                {copied ? "Copied" : "Copy link"}
+                {copied ? t("copied") : t("copyLink")}
               </button>
-              <button onClick={() => setPopup(false)}>Close</button>
+              <button onClick={() => setPopup(false)}>{t("close")}</button>
               <button
                 onClick={async () => {
                   try {
@@ -723,12 +871,12 @@ function App() {
                     setShare(undefined);
                     setPopup(false);
                   } catch (e) {
-                    error(String(e));
+                    showError(e);
                     setPopup(false);
                   }
                 }}
               >
-                Revoke
+                {t("revoke")}
               </button>
             </div>
           </section>
