@@ -1,3 +1,4 @@
+import { explanationRoute } from "./explain.ts";
 import express from "express";
 import { randomBytes, createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -24,7 +25,10 @@ app.use(
   },
   express.json({ limit: "140kb" }),
 );
-app.get("/api/health", (_, res) => res.json({ mode: "offline", ok: true }));
+app.get("/api/health", (_, res) =>
+  res.json({ ok: true, configured: !!process.env.SARVAM_API_KEY?.trim() }),
+);
+app.post("/api/explain", explanationRoute());
 app.post("/api/ask", async (req, res) => {
   const parsed = z
     .object({ doc: lesson, query: z.string().trim().min(1).max(350) })
