@@ -14,7 +14,9 @@
     "start": "npm run start -w api",
     "test": "node --test apps/api/src/*.test.ts",
     "check": "npm test && npm run build && npm run build:demo",
-    "build:demo": "npm run build:demo -w web"
+    "build:demo": "npm run build:demo -w web",
+    "bot": "node apps/api/src/telegram-runner.ts",
+    "bot:demo": "node apps/api/src/telegram-demo.ts"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

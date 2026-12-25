@@ -87,3 +87,31 @@ OCR still uses only local English/Hindi language packs. Embedded-text PDFs can c
 ## Interface and recipient accessibility
 
 Choose the narration language to have the controls follow it automatically, or use **Interface language** to override only the controls. The independent choice is tab-local. On a shared link, the owner's reading language remains fixed, but a family member can change the interface language without editing the document or triggering generation. Voice-question prompts show the actual transcription language separately. Controls, notices, review options, share-link warnings, practice and the static demo use a typed English/Hindi/Marathi/Bengali catalog. File upload is keyboard-operable, and the share dialog traps keyboard focus, restores it on close and supports Escape. Actual mobile synthetic-document browser QA covered the localized upload, edit, keyless failure, share/recipient, independent locale, Bengali practice, revoke, and expired-link paths. Static walkthrough tests in the three Indian languages made no API calls. Technical provider messages may still be shown as optional English details.
+
+## Optional Telegram text pilot (not deployed)
+
+The second interface is a standalone, local long-polling pilot using the official [Telegram Bot API](https://core.telegram.org/bots/api#getupdates). It reuses the web app's real Sarvam explanation generator, conservative source validator, supported output languages, and durable explanation-attempt ledger. It does **not** use a webhook, host an inbound service, change the web app's local-only API binding, or require another paid service.
+
+This pilot is disabled by default. Only run it on your own trusted computer with a dedicated bot configured by you via Telegram's official bot setup. Keep the token private. Do not paste it into a conversation, command history, Git, frontend configuration, or the static demo. Configure the following in the ignored project-root `.env` (the placeholders below are not credentials):
+
+```dotenv
+SAMJHADO_TELEGRAM_ENABLED=1
+TELEGRAM_BOT_TOKEN=YOUR_PRIVATE_BOT_TOKEN
+SAMJHADO_TELEGRAM_CHAT_ID=YOUR_NUMERIC_PRIVATE_CHAT_ID
+SARVAM_API_KEY=YOUR_PRIVATE_SARVAM_KEY
+```
+
+Use your own private chat ID (a positive integer) rather than a group or channel ID. The runner accepts messages only from that same allowlisted user in that private chat, ignores other chats/senders, and never downloads an attached file, resolves a URL, or opens a webpage. Do not configure an outgoing webhook or start more than one poller for the dedicated bot; the runner will stop rather than alter webhook settings automatically. Startup deliberately discards previously queued messages to avoid replaying old approvals. Stop with Ctrl+C when finished.
+
+Run `npm run bot` only when you intend to connect to Telegram and potentially use Sarvam credits. In a private conversation:
+
+1. Send `/start` for instructions. Choose `/language en`, `/language hi`, `/language mr` or `/language bn`, then `/audience family`, `/audience student` or `/audience general`.
+2. Paste or forward a **non-sensitive text notice**, up to 3,000 characters. The bot shows a numbered source preview and the chosen language/audience. A forwarded command is treated as text, never as approval. No model call has happened.
+3. Check the entire preview. Send a direct `/explain` only if it is correct. The bot reserves one local/cumulative explanation attempt, calls the existing provider once, validates the output, and replies with numbered explanations that correspond to the reviewed original. A failed or withheld result is not retried automatically; reread the original and send a new reviewed notice if needed.
+4. `/source` shows the pending text; `/cancel` clears it. Undelivered reviews cannot be approved. After 10 minutes or a process restart the pending text is unavailable.
+
+Text only: no PDF/image OCR, uploads, file fetching, voice, arbitrary browsing, group messages, or automatic push messages in this pilot. Telegram itself handles and may retain messages; the bot uses protected messages and disabled link previews, but this is not a guarantee that copies cannot exist. Do not send private information. The local bot only holds the reviewed notice in memory until confirmation, cancellation, expiry or shutdown; it does not save chat logs or personal text. The existing SQLite ledger saves counts only. The bot limits itself to five provider attempts per process in addition to the shared global ledger; failures count and there are no automatic provider retries. Review expiry and duplicate/queued update protection reduce accidental requests. A local administrator must still protect the token and persistent ledger.
+
+No real Telegram credentials or live provider are needed for development/testing: the unit tests use a synthetic chat ID, in-memory fake delivery, fake updates, and mocked model results. `npm test` verifies private-chat filtering, explicit approval, forwarding safety, missing key, ledger refusal, duplicate/expired/stale updates, preview delivery failure, request limits, provider output checks and polling offset handling. The pilot has not been tested with a real Telegram bot or deployed.
+
+For a reviewable, fully local simulated chat transcript, run `npm run bot:demo`. It has a fixed fictional notice, explicit language/audience and review steps, a mocked model reply that goes through the real validator, and mocked message delivery. It takes no credentials or user data and makes no network requests. The transcript is explicitly labelled as a simulation, not a connected Telegram bot.
