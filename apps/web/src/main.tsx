@@ -425,7 +425,7 @@ function App() {
                     : busy
                       ? "Preparing your explanation. You can still read the source."
                       : explained
-                        ? "Compare each explanation with the original before sharing. Names, dates and conditions may be misread."
+                        ? "Automatic checks passed, but are not proof of accuracy. Compare names, dates, amounts and conditions with the original before sharing."
                         : "Check the extracted text first. Explain sends the text to Sarvam and uses credits. Only use non-sensitive documents."}
                 </div>
                 {editing && (
