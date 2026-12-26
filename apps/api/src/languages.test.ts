@@ -22,7 +22,7 @@ const cases = [
   {
     language: "mr" as const,
     code: "mr-IN",
-    speaker: "ratan",
+    speaker: "ishita_mr_conversational",
     correct: "सकाळी ९:०० AM पर्यंत पोहोचा. परीक्षा १०:०० AM वाजता सुरू होईल.",
     wrong: "परीक्षा ९:०० AM वाजता सुरू होईल. १०:०० AM पर्यंत पोहोचा.",
     question: "किती वाजता पोहोचायचे?",
@@ -30,7 +30,7 @@ const cases = [
   {
     language: "bn" as const,
     code: "bn-IN",
-    speaker: "rehan",
+    speaker: "arnab_bn_conversation",
     correct: "সকাল ৯:০০ AM এর মধ্যে পৌঁছান। পরীক্ষা ১০:০০ AM-এ শুরু হবে।",
     wrong: "পরীক্ষা ৯:০০ AM-এ শুরু হবে। ১০:০০ AM এর মধ্যে পৌঁছান।",
     question: "কয়টায় পৌঁছাতে হবে?",

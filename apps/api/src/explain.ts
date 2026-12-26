@@ -63,7 +63,29 @@ export function validate(input: Input, raw: unknown) {
   const result = validateDetailed(input, raw);
   return "speech" in result ? result.speech : null;
 }
+// Choose the interactive variant only for short, uncomplicated text. A numeric or
+// conditional notice needs additional care even when it is only one passage.
+// The provider's Starter tier accepts up to 4,096 completion tokens, including
+// reasoning. Never spend additional attempts on automatic fallback or retries.
+function modelFor(passages: readonly string[]) {
+  const setting = process.env.SAMJHADO_EXPLAIN_MODEL?.trim() || "auto";
+  if (setting === "sarvam-105b" || setting === "sarvam-105b-conversations")
+    return setting;
+  if (setting !== "auto")
+    throw Error(
+      "Invalid SAMJHADO_EXPLAIN_MODEL; use auto, sarvam-105b or sarvam-105b-conversations.",
+    );
+  const source = passages.join(" ");
+  const complex =
+    passages.length > 1 ||
+    source.length > 350 ||
+    /\p{Nd}|\b(?:if|unless|except|only|subject to|provided that)\b|यदि|अगर|केवल|सिर्फ|सिवाय|जर|फक्त|वगळता|যদি|শুধু|ব্যতীত/iu.test(
+      source,
+    );
+  return complex ? "sarvam-105b" : "sarvam-105b-conversations";
+}
 export const generate: Generator = async (input) => {
+  const model = modelFor(input.passages);
   const client = new SarvamAIClient({
     apiSubscriptionKey: process.env.SARVAM_API_KEY!.trim(),
   });
@@ -72,10 +94,12 @@ export const generate: Generator = async (input) => {
     student: "Explain key terms for a student.",
     general: "Use plain language for a general reader.",
   };
-  const answer = await client.chat.completions(
+  const answer = await client.chat.completionsV2(
     {
-      model: "sarvam-105b-conversations",
-      temperature: 0.1,
+      model,
+      ...(model === "sarvam-105b"
+        ? { reasoning_effort: "low" as const, temperature: 0.3 }
+        : { temperature: 0.1 }),
       max_tokens: 4096,
       messages: [
         {
@@ -105,7 +129,9 @@ export const generate: Generator = async (input) => {
     },
     { maxRetries: 0, timeoutInSeconds: 45 },
   );
-  const text = answer.choices[0]?.message.content;
+  const choice = answer.choices[0];
+  if (choice?.finish_reason !== "stop") return null;
+  const text = choice.message.content;
   if (typeof text !== "string") return null;
   try {
     return JSON.parse(text);

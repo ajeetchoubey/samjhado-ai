@@ -10,11 +10,19 @@ const passage = z.object({
   language: z.enum(languageIds),
 });
 export function speechRequest({ text, language }: z.infer<typeof passage>) {
+  const model = process.env.SAMJHADO_TTS_MODEL?.trim() || "bulbul:v4-flash";
+  if (model !== "bulbul:v4-flash" && model !== "bulbul:v3")
+    throw Error(
+      "Invalid SAMJHADO_TTS_MODEL; use bulbul:v4-flash or bulbul:v3.",
+    );
   return {
     text,
     language_code: languages[language].code,
-    model: "bulbul:v3",
-    speaker: languages[language].speaker,
+    model,
+    speaker:
+      model === "bulbul:v3"
+        ? languages[language].speaker
+        : languages[language].speakerV4,
     output_audio_codec: "mp3",
   } as const;
 }
