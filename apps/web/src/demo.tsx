@@ -88,9 +88,28 @@ function DemoApp() {
           <small>{t("demoDisclosure")}</small>
           <h1>{t("demoHeading")}</h1>
           <p>{t("demoIntro")}</p>
-          <p>
+          <p className="demo-disclosure">
             <ShieldCheck /> {t("demoWarning")}
           </p>
+          <nav className="reviewer-evidence" aria-label={t("reviewerEvidence")}>
+            <p>{t("reviewerProof")}</p>
+            <div className="reviewer-links">
+              <a
+                href="https://drive.google.com/file/d/1Stxu2k8Abfd9RzKIGRcFC5aD9dw1henE/view"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("reviewerRecording")}
+              </a>
+              <a
+                href="https://github.com/ajeetchoubey/samjhado-ai"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("reviewerSource")}
+              </a>
+            </div>
+          </nav>
         </section>
         <section className="generator">
           <div>

@@ -12,12 +12,46 @@ body {
 .demo-banner p {
   max-width: 760px;
 }
-.demo-banner p:last-child {
+.demo-banner .demo-disclosure {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   color: #235447;
   font-size: 14px;
+}
+/* Outbound reviewer evidence is only opened intentionally; nothing is embedded. */
+.reviewer-evidence {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #d1e4d4;
+}
+.reviewer-evidence p {
+  margin: 0 0 10px;
+  color: #345649;
+  font-size: 13px;
+}
+.reviewer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reviewer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #aecbbb;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #214f40;
+  background: #fff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.reviewer-links a:focus-visible {
+  outline: 3px solid #2d775f;
+  outline-offset: 2px;
 }
 .demo-main .title {
   margin: 24px auto 18px;
